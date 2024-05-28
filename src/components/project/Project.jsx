@@ -6,7 +6,7 @@ const items = [
   {
     id: 1,
     title: "Travel Managenment System",
-    img: "public/TravelSystem.png",
+    img: "/TravelSystem.png",
     desc: "Travel managenment system is a desktop based application made in Java laungage.",
   },
   
