@@ -9,3 +9,6 @@ model/ranjan-first.blend
 # The link to the hosting project, made by the vercel command
 .vercel
 .env*
+
+# My face in 3D and its Blender file: on my computer only, this repo is public
+/model/
