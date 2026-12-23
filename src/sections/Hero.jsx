@@ -1,0 +1,102 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { PERSON } from '../content/profile.js'
+import { goTo, useGsap } from '../lib/scroll.js'
+import { prefersReducedMotion } from '../lib/store.js'
+import { startTour } from '../guide/autopilot.js'
+import { markSceneReady, whenOpened } from '../lib/start.js'
+import CopyEmail from '../ui/CopyEmail.jsx'
+import SceneGuard from '../ui/SceneGuard.jsx'
+import { useOnScreen } from '../ui/useOnScreen.js'
+
+const Studio = lazy(() => import('../three/Studio.jsx'))
+
+export default function Hero() {
+  const [root, , on] = useOnScreen()
+  const [ready, setReady] = useState(false)
+
+  /* The order: the question the visitor came with, then the plane sweeps past and my name
+     answers it, then who I am. The landing plays behind the words, so nobody has to wait. */
+  const cue = useRef({})
+  const once = (step, run) => {
+    if (cue.current[step] || prefersReducedMotion() || !root.current) return
+    cue.current[step] = true
+    run(gsap.utils.selector(root))
+  }
+  const passed = () => once('name', (q) => {
+    gsap.timeline()
+      .to(q('[data-ask]'), { yPercent: -110, duration: 0.5, ease: 'power3.in', stagger: 0.06 })
+      .to(q('[data-letter]'), { yPercent: 0, duration: 0.95, ease: 'power4.out', stagger: { each: 0.035, from: 'center' } }, 0.45)
+      .to(q('[data-intro]'), { yPercent: 0, duration: 0.9, ease: 'power4.out', stagger: 0.14 }, 1)
+      .set(q('[data-actions]'), { visibility: 'inherit' }, 1.5)
+      .to(q('[data-actions]'), { clipPath: 'inset(-10% -10% -10% -10%)', y: 0, duration: 0.5, ease: 'power3.out', clearProps: 'clipPath' }, 1.5)
+  })
+  const landed = () => {
+    passed()
+    once('touch', (q) => {
+      gsap.timeline()
+        .to(q('[data-letter]'), {
+          keyframes: [{ fontWeight: 640, duration: 0.25, ease: 'power2.out' }, { fontWeight: 900, duration: 0.9, ease: 'power3.out' }],
+          stagger: { each: 0.045, from: 'center' },
+        })
+    })
+  }
+
+  const takeTour = (e) => {
+    if (prefersReducedMotion()) return goTo(e)
+    e.preventDefault()
+    startTour()
+  }
+
+  useGsap(root, (g) => {
+    g.set('[data-letter]', { yPercent: 112 })
+    g.set('[data-ask]', { yPercent: 110 })
+    const ask = g.to('[data-ask]', { yPercent: 0, duration: 0.8, ease: 'power4.out', stagger: 0.16, delay: 0.25, paused: true })
+    whenOpened.then(() => ask.play())
+    g.set('[data-intro]', { yPercent: 110 })
+    /* wiped in, never faded: a half-faded button looks switched off */
+    g.set('[data-actions]', { visibility: 'hidden', clipPath: 'inset(100% -10% -10% -10%)', y: 14 })
+    /* leaving: the two names slide apart and let you through */
+    g.timeline({ scrollTrigger: { trigger: root.current, start: 'top top', end: 'bottom top', scrub: true } })
+      .to('[data-word="0"]', { xPercent: -34, ease: 'none' }, 0)
+      .to('[data-word="1"]', { xPercent: 34, ease: 'none' }, 0)
+      .fromTo('[data-hero-copy]', { opacity: 1 }, { opacity: 0, ease: 'none', duration: 0.2 }, 0.14)
+  })
+  /* Nobody should wait for 3D: if it is slow or cannot run, show everything anyway. */
+  useEffect(() => {
+    let late
+    whenOpened.then(() => { late = setTimeout(() => passedRef.current(), 4000) })
+    return () => clearTimeout(late)
+  }, [])
+  const passedRef = useRef(passed)
+  passedRef.current = passed
+
+  return (
+    <section ref={root} id="top" aria-label="Introduction" className="relative h-svh min-h-[600px] overflow-hidden">
+      <p className="display pointer-events-none absolute inset-x-0 z-10 top-[clamp(2rem,9svh,6rem)] flex flex-col items-center text-center text-[min(12.4vw,24svh)] motion-reduce:hidden max-[760px]:top-[9svh] max-[760px]:text-[14.6vw]">
+        {PERSON.question.map((l) => <span key={l} className="block overflow-hidden pt-[0.06em]"><span data-ask className="block whitespace-nowrap">{l}{' '}</span></span>)}
+      </p>
+      <h1 aria-label={PERSON.name} className="display absolute inset-x-0 top-[clamp(2rem,9svh,6rem)] flex justify-center gap-[0.17em] text-[min(16vw,58svh)] text-red max-[760px]:top-[7svh] max-[760px]:flex-col max-[760px]:items-center max-[760px]:gap-0 max-[760px]:text-[28.5vw]">
+        {PERSON.name.split(' ').map((word, w) => (
+          <span key={word} data-word={w} aria-hidden="true" className="flex shrink-0 overflow-hidden pt-[0.06em]">
+            {[...word].map((l, i) => <span key={i} data-letter className="origin-bottom" style={{ fontWeight: 900 }}>{l}</span>)}
+          </span>
+        ))}
+      </h1>
+      <div className={`absolute inset-0 transition-opacity duration-300 ${ready ? '' : 'opacity-0'}`} aria-hidden="true">
+        <SceneGuard><Suspense fallback={null}><Studio active={on} onReady={() => { setReady(true); markSceneReady() }} onPass={passed} onLand={landed} /></Suspense></SceneGuard>
+      </div>
+      {/* tall screens: the floor mirrors the plane right behind the words, so it fades out there */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-[40svh] bg-[linear-gradient(to_top,var(--color-page)_72%,transparent)] portrait:block" />
+      <div data-hero-copy className="page pointer-events-none absolute inset-x-0 bottom-[clamp(1.5rem,5svh,3rem)] flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <p aria-label={PERSON.roles.join(', ')} className="display text-[min(4.6vw,9svh)] max-[760px]:text-[min(10.6vw,7svh)]">
+          {PERSON.roles.map((l) => <span key={l} aria-hidden="true" className="block overflow-hidden whitespace-nowrap pt-[0.06em]"><span data-intro className="block">{l}</span></span>)}
+        </p>
+        <div data-actions className="pointer-events-auto flex gap-3">
+          <a href="#about" data-tour-control onClick={takeTour} className="btn bg-red text-white hover:bg-white hover:text-page">Take the tour</a>
+          <CopyEmail className="bg-white/12 hover:bg-white hover:text-page" />
+        </div>
+      </div>
+    </section>
+  )
+}

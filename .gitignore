@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+
+# Blender backups and the older model
+*.blend1
+model/ranjan-first.blend
