@@ -4,7 +4,7 @@ import { PERSON } from '../content/profile.js'
 import { goTo, useGsap } from '../lib/scroll.js'
 import { prefersReducedMotion } from '../lib/store.js'
 import { formatTourTime, startTour, tourRemainingFromStep, useTour } from '../guide/autopilot.js'
-import { markSceneReady, whenOpened } from '../lib/start.js'
+import { markSceneReady, setHurry, whenOpened } from '../lib/start.js'
 import CopyEmail from '../ui/CopyEmail.jsx'
 import Resume, { hasResume } from '../ui/Resume.jsx'
 import SceneGuard from '../ui/SceneGuard.jsx'
@@ -24,6 +24,7 @@ export default function Hero() {
   const once = (step, run) => {
     if (cue.current[step] || prefersReducedMotion() || !root.current) return
     cue.current[step] = run(gsap.utils.selector(root))
+    cue.current[`${step}At`] = performance.now()
   }
   const passed = () => once('name', (q) => gsap.timeline()
     /* overwrite: the question may still be rising, and two animations must not share it */
@@ -79,6 +80,13 @@ export default function Hero() {
   }, [])
   const passedRef = useRef(passed)
   passedRef.current = passed
+  useEffect(() => {
+    setHurry(() => {
+      passedRef.current()
+      cue.current.name?.timeScale(1.7)
+      return cue.current.nameAt ?? -Infinity
+    })
+  }, [])
 
   return (
     <section ref={root} id="top" aria-label="Introduction" className="relative h-svh min-h-[600px] overflow-hidden">

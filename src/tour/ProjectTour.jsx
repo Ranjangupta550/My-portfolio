@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { pushes } from '../guide/steps.js'
 import SceneGuard from '../ui/SceneGuard.jsx'
 import Opening from './Opening.jsx'
 import PictureStage from './PictureStage.jsx'
@@ -26,14 +27,15 @@ export default function ProjectTour({ project, next, onNext, onClose }) {
       else if (e.key === 'ArrowLeft') go(-1)
       else if (e.key >= '1' && e.key <= String(last)) setStep(Number(e.key))
     }
-    /* One flick of the wheel is many events; count it as one step. */
-    let quiet = 0
+    /* One flick of the wheel is many events; count it as one step. Someone who keeps turning
+       it goes on to the next. */
+    const push = pushes()
+    let last = -Infinity
     const wheel = (e) => {
       const now = performance.now()
-      if (now > quiet && Math.abs(e.deltaY) > 12) {
-        go(Math.sign(e.deltaY))
-        quiet = now + 900
-      } else if (now < quiet) quiet = Math.max(quiet, now + 120)
+      if (!push(now, e.deltaY, now - last > 550)) return
+      last = now
+      go(Math.sign(e.deltaY))
     }
     const onTouchStart = (e) => {
       if (e.touches.length === 1) touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }

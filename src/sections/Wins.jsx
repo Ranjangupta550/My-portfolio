@@ -24,7 +24,7 @@ export default function Wins() {
       .to(w.words, { yPercent: -110, duration: SWAP * 0.4, stagger: 0.03, ease: 'power2.in' }, at)
     /* One timeline from the first photo opening to the end. Two would both move the first
        photo, and a fast scroll would leave it open under the next one. */
-    const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: `top ${ENTER * 100}%`, end: 'bottom bottom', scrub: 0.5 } })
+    const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: `top ${ENTER * 100}%`, end: 'bottom bottom', scrub: 0.15 } })
     const enter = (LENGTH * ENTER) / (WINS.length - 1) // the same scroll, in timeline units
     show(tl, wins[0], enter - SWAP)
     wins.slice(1).forEach((w, i) => {

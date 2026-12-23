@@ -9,7 +9,7 @@ const sized = (w, h) => ({ width: `${w}px`, height: `${h}px`, x: `${-w / 2}px`, 
 
 export default function Mvvm({ active, narrow }) {
   const L = narrow ? NARROW : WIDE
-  const part = useDraw(active, 1, (time, p) => {
+  const part = useDraw(active, 0.45, (time, p) => {
     const s = mvvm(time)
     const [w, h] = SCREENS[s.kind]
     Object.assign(p.screen.style, sized(w, h))

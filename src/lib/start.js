@@ -8,6 +8,11 @@ export const begin = () => {
   open()
 }
 
+/* The name on the landing page can be asked to come now. Returns when it did, in ms. */
+let name = () => -Infinity
+export const setHurry = (f) => { name = f }
+export const hurryName = () => name()
+
 let sceneDone
 export const sceneReady = new Promise((done) => { sceneDone = done })
 export const markSceneReady = () => sceneDone()

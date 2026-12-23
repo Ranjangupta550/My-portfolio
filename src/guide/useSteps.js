@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { GUIDE } from '../content/guide.js'
 import { isHeld, landAt, onScroll, scrollEnd, scrollGoal, seize, setSteer, travel } from '../lib/scroll.js'
-import { whenOpened } from '../lib/start.js'
+import { hurryName, whenOpened } from '../lib/start.js'
 import { prefersReducedMotion } from '../lib/store.js'
 import { stretch } from '../lib/stretch.js'
 import { placeOf, takeOff, tourState } from './autopilot.js'
+import { headFor } from './heading.js'
 import { edgeBetween, nearestStop, nextStop, pushes, zonesFrom } from './steps.js'
 
 /* One scroll plays one step.
@@ -12,11 +13,16 @@ import { edgeBetween, nearestStop, nextStop, pushes, zonesFrom } from './steps.j
    In the sections that hold still while their words change, how far you scroll used to decide
    how much you saw: a small scroll left half a word, a fast one skipped whole answers. Here a
    push only says "next" or "back", and the page travels to the next rest by itself. The rests
-   are the ones the tour uses (content/guide.js), so both always show the same thing. */
+   are the ones the tour uses (content/guide.js), so both always show the same thing.
+
+   Nobody is ever made to wait. The page sets off at full speed on the first push, and pushing
+   on while it is still under way sends it straight on to the rest after that. Holding a step
+   until its animation had finished made the site feel stuck. */
 const HELD = ['about', 'system', 'journey', 'wins']
-const READ = 0.45 // seconds every step stays, so its last words have landed
-const LIFT = 0.36 // seconds the aircraft is ahead of the page when it leaves
-const NAME = 2.3 // seconds the landing page needs until the name stands
+const SAME = 0.65 // seconds: pushes this close together are one gesture, however wild
+const LIFT = 0.16 // seconds the aircraft is ahead of the page when it leaves
+const OPENING = 1.75 // seconds until the aircraft is in the picture on the landing page
+const NAME = 0.7 // seconds the name needs to stand, once it is hurried
 
 const top = (id) => document.getElementById(id)?.offsetTop ?? 0
 const rests = (id) => GUIDE.filter((s) => s.stop === id).map(placeOf)
@@ -25,18 +31,10 @@ export function useSteps() {
   useEffect(() => {
     if (prefersReducedMotion()) return
     let [key, zones] = ['', []]
-    let [movingUntil, restUntil, touchedAt, finger, before, idle, queued] = [0, 0, -Infinity, null, window.scrollY, 0, 0]
+    let [movingUntil, touchedAt, finger, before, idle, waiting, openedAt] = [0, -Infinity, null, window.scrollY, 0, 0, Infinity]
+    let [began, goal, heading] = [-Infinity, 0, 0] // the step being made: since when, to where, which way
     const push = pushes()
-    const seen = new Set()
-    whenOpened.then(() => { restUntil = performance.now() + NAME * 1000 })
-
-    /* how long this rest needs: its picture's time on the first visit, a moment after that */
-    const stay = (y) => {
-      const step = GUIDE.find((s) => s.play && Math.abs(placeOf(s) - y) < 4)
-      if (!step || seen.has(step)) return READ
-      seen.add(step)
-      return step.play
-    }
+    whenOpened.then(() => { openedAt = performance.now() })
 
     const places = () => {
       const h = window.innerHeight
@@ -54,25 +52,36 @@ export function useSteps() {
     }
     const go = (y) => {
       const screens = Math.abs(y - window.scrollY) / window.innerHeight
-      const seconds = Math.min(1.6, Math.max(0.6, 0.5 + 0.55 * screens))
+      const seconds = Math.min(1.1, Math.max(0.55, 0.45 + 0.4 * screens))
       const leaving = window.scrollY < 4 && y > 4
       const lift = leaving ? LIFT : 0
-      clearTimeout(queued)
-      movingUntil = performance.now() + (lift + seconds) * 1000
-      restUntil = movingUntil + stay(y) * 1000
+      clearTimeout(waiting)
+      began = performance.now()
+      ;[goal, heading] = [y, Math.sign(y - window.scrollY)]
+      movingUntil = began + (lift + seconds) * 1000
+      headFor(y)
       if (!leaving) return travel(y, seconds)
       takeOff()
-      setTimeout(() => travel(y, seconds), lift * 1000)
+      waiting = setTimeout(() => travel(y, seconds), lift * 1000)
     }
-    /* A push while a picture is still playing is kept, and carried out when it is done.
-       Going back never waits: that has been seen. */
+    /* On to the next rest, or the one before. While a step is under way "next" means after
+       the one it is heading for; turning round counts from where the page is now. */
     const next = (down) => {
-      const y = nextStop(places(), window.scrollY, down)
+      const moving = performance.now() < movingUntil
+      const y = nextStop(places(), moving && heading === (down ? 1 : -1) ? goal : window.scrollY, down)
       if (y === null) return
-      const wait = down ? restUntil - performance.now() : 0
-      clearTimeout(queued)
-      if (wait <= 0) go(y)
-      else queued = setTimeout(() => { if (!isHeld() && !tourState().touring && !tourState().busy) next(true) }, wait + 10)
+      if (window.scrollY < 4 && down) {
+        /* Someone who scrolls during the opening gets the name at once, then the take-off. */
+        const now = performance.now()
+        const wait = Math.max(openedAt + OPENING * 1000, hurryName() + NAME * 1000) - now
+        if (wait > 0) {
+          clearTimeout(waiting)
+          ;[began, movingUntil, goal, heading] = [now, now + wait, window.scrollY, 1]
+          waiting = setTimeout(() => { if (!isHeld() && !tourState().touring) go(y) }, wait)
+          return
+        }
+      }
+      go(y)
     }
 
     /* Every wheel, touch and key goes through here first. false: handled, do not scroll. */
@@ -103,24 +112,27 @@ export function useSteps() {
       if (!deltaY) return true
 
       const down = deltaY > 0
-      if (now < movingUntil) {
-        if (!touch) push(now, deltaY, false)
-        return taken()
-      }
-      if (nextStop(places(), window.scrollY, down) !== null) {
-        const pushed = touch ? !finger.used && Math.abs(finger.y) > 28 : typed || push(now, deltaY, true)
+      const moving = now < movingUntil
+      const turned = moving && heading !== (down ? 1 : -1)
+      const ready = !moving || turned || now - began > SAME * 1000
+      const from = moving && !turned ? goal : window.scrollY
+      if (nextStop(places(), from, down) !== null) {
+        const pushed = touch ? ready && !finger.used && Math.abs(finger.y) > 18 : typed ? ready : push(now, deltaY, ready)
         if (pushed) {
           if (finger) finger.used = true
           next(down)
         }
         return taken()
       }
+      if (!ready) {
+        if (!touch) push(now, deltaY, false)
+        return taken()
+      }
       if (touch) return true
       push(now, deltaY, false)
-      if (now < restUntil) return taken()
+      movingUntil = 0
       const edge = edgeBetween(places(), window.scrollY, scrollGoal() + deltaY)
       if (edge !== null) {
-        restUntil = now + READ * 1000
         travel(edge)
         return taken()
       }
@@ -149,8 +161,8 @@ export function useSteps() {
       if (native && now - touchedAt < 4000 && now > movingUntil && !tourState().touring) {
         const edge = edgeBetween(places(), before, y)
         if (edge !== null) {
-          movingUntil = now + 380
-          restUntil = movingUntil + READ * 1000
+          movingUntil = now + 350
+          ;[began, goal, heading] = [now, edge, Math.sign(edge - before)]
           if (finger) finger.used = true
           seize(edge, 0.35)
         }
@@ -169,7 +181,7 @@ export function useSteps() {
       landAt(null)
       off()
       clearTimeout(idle)
-      clearTimeout(queued)
+      clearTimeout(waiting)
       window.removeEventListener('resize', later)
     }
   }, [])

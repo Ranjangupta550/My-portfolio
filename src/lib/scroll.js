@@ -54,7 +54,9 @@ export const onScroll = (f) => {
 export const isHeld = () => !lenis || lenis.isStopped
 export const scrollGoal = () => lenis.targetScroll
 export const scrollEnd = () => lenis.limit
-export const travel = (y, seconds) => lenis?.scrollTo(y, seconds ? { duration: seconds, easing: wave } : undefined)
+/* Full speed from the first frame, soft on arrival: the page must answer the push itself. */
+const dash = (t) => 1 - (1 - t) ** 1.8
+export const travel = (y, seconds) => lenis?.scrollTo(y, seconds ? { duration: seconds, easing: dash } : undefined)
 /* Stops a phone's own scrolling, which carries on after the finger has left. */
 export const seize = (y, seconds) => {
   lenis?.stop()

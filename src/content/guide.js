@@ -11,18 +11,16 @@ import { WINS, winAt } from './wins.js'
    from   how the branch reaches that thing: 'side' or 'top'
    red    the screen is red here, so the line turns white
    fly    seconds to scroll there when the tour is playing itself
-   hold   seconds to wait there, so people can read
-   play   seconds the picture there needs to make its point. Someone scrolling by hand is
-          kept that long, the first time only. */
+   hold   seconds the tour waits there, so people can read */
 export const GUIDE = [
   { stop: 'about', at: 0.1, say: 'Follow me. I land at 100%.', point: 'proof-0', from: 'side', fly: 1.8, hold: 2 },
   { stop: 'about', at: 0.34, say: 'I should know.', point: 'proof-1', from: 'side', fly: 1.5, hold: 1.8 },
   { stop: 'about', at: 0.6, say: 'Team first.', point: 'proof-2', from: 'side', fly: 1.5, hold: 1.8 },
   { stop: 'about', at: 0.95, red: true, say: 'Meet Ranjan.', point: 'proof-3', from: 'side', fly: 2.4, hold: 2 },
-  { stop: 'system', at: 0.12, play: 2, say: 'New screen. Same app.', point: 'design', from: 'side', fly: 1.5, hold: 2.7 },
-  { stop: 'system', at: 0.38, play: 1.5, say: 'One stops. Five keep going.', point: 'design', from: 'side', fly: 1.1, hold: 2.6 },
-  { stop: 'system', at: 0.63, play: 1.7, say: 'Watch them fold.', point: 'design', from: 'side', fly: 1.1, hold: 2.6 },
-  { stop: 'system', at: 0.9, play: 1.6, say: 'Just plugged in.', point: 'design', from: 'side', fly: 1.1, hold: 2.5 },
+  { stop: 'system', at: 0.12, say: 'New screen. Same app.', point: 'design', from: 'side', fly: 1.5, hold: 2.7 },
+  { stop: 'system', at: 0.38, say: 'One stops. Five keep going.', point: 'design', from: 'side', fly: 1.1, hold: 2.6 },
+  { stop: 'system', at: 0.63, say: 'Watch them fold.', point: 'design', from: 'side', fly: 1.1, hold: 2.6 },
+  { stop: 'system', at: 0.9, say: 'Just plugged in.', point: 'design', from: 'side', fly: 1.1, hold: 2.5 },
   { stop: 'skills', at: 0, say: 'Leading comes first.', point: 'skill-0', from: 'side', fly: 1.4, hold: 1 },
   { stop: 'skills', at: 0.5, say: 'Then the tools.', point: 'skill-4', from: 'side', fly: 2.8, hold: 0.6 },
   { stop: 'skills', at: 0.95, fly: 2, hold: 0.3 },

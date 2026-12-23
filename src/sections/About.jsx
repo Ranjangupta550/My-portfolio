@@ -5,7 +5,6 @@ import { useGsap } from '../lib/scroll.js'
 import { whenOpened } from '../lib/start.js'
 import { prefersReducedMotion } from '../lib/store.js'
 import Art from '../ui/Art.jsx'
-import CodeRain from '../ui/CodeRain.jsx'
 import SceneGuard from '../ui/SceneGuard.jsx'
 import { useOnScreen } from '../ui/useOnScreen.js'
 
@@ -32,7 +31,7 @@ export default function About() {
   }, [])
   useGsap(root, (gsap) => {
     const lines = gsap.utils.toArray('[data-line]')
-    const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: 'top 45%', end: 'bottom bottom', scrub: 0.5 } })
+    const tl = gsap.timeline({ scrollTrigger: { trigger: root.current, start: 'top 45%', end: 'bottom bottom', scrub: 0.15 } })
     const starts = []
     let landed = 0
     lines.forEach((line, i) => {
@@ -73,7 +72,6 @@ export default function About() {
   return (
     <section ref={root} id="about" aria-label="Who I am" className="relative h-[570svh] motion-reduce:h-auto">
       <div data-room className="sticky top-0 flex h-svh overflow-hidden max-[899px]:flex-col motion-reduce:h-auto motion-reduce:min-h-svh">
-        <CodeRain active={on} className="absolute inset-0 size-full opacity-70 [mask-image:linear-gradient(to_right,#000_25%,rgb(0_0_0/.16)_58%,rgb(0_0_0/.1))] max-[899px]:[mask-image:linear-gradient(to_top,#000_40%,rgb(0_0_0/.12)_60%)]" />
         <div ref={box} className="relative h-full w-[52%] shrink-0 max-[899px]:order-2 max-[899px]:h-[56svh] max-[899px]:w-full motion-reduce:min-[900px]:h-svh">
           <div className="absolute inset-x-0 bottom-0 h-[92%] max-[899px]:h-full">
             {near && <SceneGuard fallback={flat}><Suspense fallback={null}><Portrait active={on} reveal={reveal} fallback={flat} /></Suspense></SceneGuard>}

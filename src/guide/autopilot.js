@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { GUIDE } from '../content/guide.js'
 import { glide, stopGlide } from '../lib/scroll.js'
 import { afterFlight } from './handoff.js'
+import { headFor } from './heading.js'
 import { TAKEOFF_SECONDS, buildSuffixSeconds, formatTourTime, remainingFromStep } from './timing.js'
 
 export { formatTourTime }
@@ -108,6 +109,7 @@ export async function startTour(section) {
   for (; i < GUIDE.length; i++) {
     if (me !== run) return
     activeClock.endAt = performance.now() + SUFFIX_SECONDS[i] * 1000
+    headFor(placeOf(GUIDE[i]))
     await glide(placeOf(GUIDE[i]), GUIDE[i].fly)
     if (me !== run) return
     activeClock.endAt = performance.now() + (GUIDE[i].hold + SUFFIX_SECONDS[i + 1]) * 1000
