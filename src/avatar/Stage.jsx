@@ -1,21 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { TURN } from './turn.js'
 
-/* What the visitor's hand is doing, and whether the avatar is properly in view yet. */
-export function useHand() {
-  const hand = useRef({ held: false, spin: false, angle: 0, speed: 0, x: 0, at: 0 })
-  const stage = useRef()
-  const [seen, setSeen] = useState(false)
-  useEffect(() => {
-    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); o.disconnect() } }, { threshold: 0.45 })
-    if (stage.current) o.observe(stage.current)
-    return () => o.disconnect()
-  }, [])
-  return { hand, seen, stage }
-}
+/* What the visitor's hand is doing. */
+export const useHand = () => useRef({ held: false, spin: false, angle: 0, speed: 0, x: 0, at: 0 })
 
 /* The part you can grab, plus the button. Whatever is inside does the drawing. */
-export default function Stage({ hand, stage, children }) {
+export default function Stage({ hand, children }) {
   const down = (e) => {
     e.currentTarget.setPointerCapture(e.pointerId)
     Object.assign(hand.current, { held: true, speed: 0, x: e.clientX, at: e.timeStamp })
@@ -37,8 +27,8 @@ export default function Stage({ hand, stage, children }) {
   }
   return (
     <>
-      <div ref={stage} role="img" aria-label="Avatar of Ranjan, wearing clear glasses and a black hoodie. It turns all the way round." onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="size-full cursor-grab touch-pan-y active:cursor-grabbing">{children}</div>
-      <button onClick={() => { hand.current.spin = true }} className="btn absolute left-[4.4vw] top-0 !min-h-11 bg-panel/80 !px-4 text-[15px] hover:bg-white hover:text-page">Spin me</button>
+      <div role="img" aria-label="Avatar of Ranjan, wearing clear glasses and a black hoodie. It turns all the way round." onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="size-full cursor-grab touch-pan-y active:cursor-grabbing">{children}</div>
+      <button onClick={() => { hand.current.spin = true }} className="btn absolute left-[4.4vw] top-0 !min-h-11 bg-panel/80 !px-4 text-[15px] hover:bg-white hover:text-page"><svg viewBox="0 0 20 20" className="mr-1.5 size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16.500 10a6.500 6.500 0 1 1-2-4.700M16.500 2.500v4h-4" /></svg>Spin me</button>
     </>
   )
 }

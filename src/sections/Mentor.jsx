@@ -6,11 +6,11 @@ import { useGsap } from '../lib/scroll.js'
 export default function Mentor() {
   const root = useRef()
   useGsap(root, (gsap) => {
-    gsap.fromTo('[data-w]', { yPercent: 110 }, { yPercent: 0, stagger: 0.12, ease: 'power2.out', scrollTrigger: { trigger: root.current, start: 'top 70%', end: 'top 15%', scrub: 0.5 } })
+    gsap.fromTo('[data-w]', { yPercent: 110 }, { yPercent: 0, duration: 0.8, stagger: 0.12, ease: 'power4.out', scrollTrigger: { trigger: root.current, start: 'top 60%' } })
     gsap.utils.toArray('[data-photo]').forEach((el) => {
-      const scrollTrigger = { trigger: el, start: 'top 95%', end: 'top 40%', scrub: 0.5 }
-      gsap.fromTo(el, { clipPath: 'inset(22% 10% 0% 10% round 10px)' }, { clipPath: 'inset(0% 0% 0% 0% round 10px)', ease: 'power2.out', scrollTrigger })
-      gsap.fromTo(el.firstChild, { scale: 1.2 }, { scale: 1, ease: 'power2.out', scrollTrigger: { ...scrollTrigger } })
+      const scrollTrigger = { trigger: el, start: 'top 85%' }
+      gsap.fromTo(el, { clipPath: 'inset(22% 10% 0% 10% round 10px)' }, { clipPath: 'inset(0% 0% 0% 0% round 10px)', duration: 0.9, ease: 'power3.out', scrollTrigger })
+      gsap.fromTo(el.firstChild, { scale: 1.2 }, { scale: 1, duration: 1.1, ease: 'power3.out', scrollTrigger: { ...scrollTrigger } })
     })
   })
   return (
@@ -23,7 +23,7 @@ export default function Mentor() {
         {MENTOR.photos.map(({ photo, alt, focus, caption }) => (
           <figure key={photo} data-point={`mentor-${caption.toLowerCase()}`}>
             <div data-photo className="aspect-[4/3] overflow-hidden rounded-[10px]">
-              <img src={photo} alt={alt} loading="lazy" className="size-full object-cover" style={{ objectPosition: focus }} />
+              <img src={photo} alt={alt} width={800} height={533} loading="lazy" decoding="async" className="size-full object-cover" style={{ objectPosition: focus }} />
             </div>
             <figcaption className="display mt-4 text-[clamp(1.9rem,3.1vw,3.4rem)]">{caption}</figcaption>
           </figure>

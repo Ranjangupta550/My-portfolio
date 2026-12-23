@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../lib/store.js'
+import { subscribe, tourState } from '../guide/autopilot.js'
 
 /* Slow sparks behind the whole page. They drift up, stream past as you scroll, and move
-   aside for the pointer. One small 2D canvas, so it costs next to nothing. */
+   aside for the pointer. Pauses automatically when hidden or covered by a project dialog. */
 export default function Embers() {
   const ref = useRef()
   useEffect(() => {
@@ -13,13 +14,18 @@ export default function Embers() {
     const fit = () => {
       w = c.width = window.innerWidth
       h = c.height = window.innerHeight
-      list = Array.from({ length: Math.min(130, Math.round(w / 9)) }, () => ({ x: Math.random() * w, y: Math.random() * h, z: Math.random() ** 2, p: Math.random() * 7, red: Math.random() < 0.7, dx: 0, dy: 0 }))
+      list = Array.from({ length: Math.min(110, Math.round(w / 10)) }, () => ({ x: Math.random() * w, y: Math.random() * h, z: Math.random() ** 2, p: Math.random() * 7, red: Math.random() < 0.7, dx: 0, dy: 0 }))
     }
     fit()
     const at = { x: -999, y: -999 }
     const point = (e) => { at.x = e.clientX; at.y = e.clientY }
     let from = window.scrollY
-    let id = requestAnimationFrame(function draw(t) {
+    let id = 0
+    const draw = (t) => {
+      if (document.hidden || tourState().busy) {
+        id = 0
+        return
+      }
       const moved = window.scrollY - from
       from = window.scrollY
       x.clearRect(0, 0, w, h)
@@ -39,11 +45,22 @@ export default function Embers() {
         x.fill()
       }
       id = requestAnimationFrame(draw)
-    })
+    }
+    const sync = () => {
+      if (!document.hidden && !tourState().busy && !id) {
+        from = window.scrollY
+        id = requestAnimationFrame(draw)
+      }
+    }
+    sync()
+    const offTour = subscribe(sync)
+    document.addEventListener('visibilitychange', sync)
     window.addEventListener('resize', fit)
     window.addEventListener('pointermove', point, { passive: true })
     return () => {
       cancelAnimationFrame(id)
+      offTour()
+      document.removeEventListener('visibilitychange', sync)
       window.removeEventListener('resize', fit)
       window.removeEventListener('pointermove', point)
     }

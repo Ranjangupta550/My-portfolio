@@ -16,7 +16,7 @@ export default function CopyEmail({ className = '', idle = 'Copy email' }) {
     setTimeout(() => setState('idle'), 2200)
   }
   return (
-    <button onClick={copy} className={`btn overflow-hidden ${className}`} aria-label={state === 'idle' ? 'Copy my email address' : undefined}>
+    <button onClick={copy} data-state={state} className={`btn overflow-hidden data-[state=copied]:!bg-white data-[state=copied]:!text-page ${className}`} aria-label={state === 'idle' ? `${idle} address` : 'Copied email address'}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.span key={state} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={{ duration: 0.14 }} role="status">
           {state === 'idle' ? idle : 'Copied'}

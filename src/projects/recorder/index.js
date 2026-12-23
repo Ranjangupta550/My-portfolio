@@ -7,8 +7,9 @@ export default {
   line: 'A black box that sees.',
   part: 'Cameras record the flight. I design the system and its ground station.',
   cover,
-  stack: 'Embedded Linux, C++, Qt 6',
-  logos: ['linux', 'cplusplus', 'qt'],
+  stack: 'Embedded Linux, C++, Qt 6, ArcGIS Maps SDK',
+  logos: ['linux', 'cplusplus', 'qt', 'gis'],
+  note: 'Company project. The code is private.',
   steps: [
     { title: 'One system', text: 'Cameras, recorder, ground station. Built for iDEX, India’s defence innovation programme.', focus: [75, 72, 1.7] },
     { title: 'Starts by itself', text: 'Power on. Recording.', focus: [27, 76, 2.1] },

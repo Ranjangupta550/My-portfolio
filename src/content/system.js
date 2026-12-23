@@ -4,6 +4,6 @@
 export const SYSTEM = [
   { word: 'Split', pattern: 'MVVM', text: 'Change the screen. Nothing else breaks.', scene: 'mvvm' },
   { word: 'Isolate', pattern: 'Microservices', text: 'One part fails. The rest keep running.', scene: 'services' },
-  { word: 'Layer', pattern: 'Overlays', text: 'Map, video, data. One screen.', scene: 'overlay' },
+  { word: 'Layer', pattern: 'Overlays', text: 'Many layers. One clear screen.', scene: 'overlay' },
   { word: 'Plug in', pattern: 'Adapters', text: 'New device. Same app.', scene: 'adapters' },
 ]

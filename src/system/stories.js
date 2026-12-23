@@ -1,12 +1,15 @@
 /* What happens in each picture, as a pure function of seconds. The drawings only draw it,
    so the rules each pattern promises can be tested. */
 const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
+/* A visitor may stay for only two seconds, so every story gets to its point at once: the
+   clock starts just before it, or the first round runs at double speed. */
 const fadeEnds = (t) => Math.min(1, t * 6, (1 - t) * 6)
 
 /* MVVM: 0 is the screen, 1 the logic, 2 the data. A press travels down, the answer comes
    back up, and only then does the number change. Each round uses another screen. */
 const PATH = [[0.12, 0, 1], [0.3, 1, 2], [0.56, 2, 1], [0.74, 1, 0]]
-export function mvvm(time) {
+export function mvvm(clock) {
+  const time = clock < 2.2 ? clock * 2 : clock + 2.2
   const round = Math.floor(time / 4.4)
   const u = time / 4.4 - round
   const leg = PATH.find(([start]) => u >= start && u < start + 0.18)
@@ -21,7 +24,8 @@ export function mvvm(time) {
 
 /* Microservices: one service goes down each round. It gets no messages, the others do. */
 export const SERVICES = 6
-export function services(time) {
+export function services(clock) {
+  const time = clock + 0.8
   const round = Math.floor(time / 5)
   const u = time / 5 - round
   const down = u > 0.22 && u < 0.8 ? (round * 2 + Math.floor(round / 3) + 1) % SERVICES : -1
@@ -36,8 +40,8 @@ export function services(time) {
 }
 
 /* Overlays: 1 is pulled apart, 0 is folded into one screen. */
-export function overlay(time) {
-  const u = (time / 6.5) % 1
+export function overlay(clock) {
+  const u = ((clock + 1.7) / 6.5) % 1
   return u < 0.5 ? 1 - ease((u - 0.3) / 0.2) : ease((u - 0.85) / 0.15)
 }
 

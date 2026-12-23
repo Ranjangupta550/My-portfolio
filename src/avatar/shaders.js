@@ -33,7 +33,6 @@ export const SOLID = {
       vec3 e = normalize(vE), m = normalize(vM);
       if (dot(m, e) < 0.0) m = -m;
       vec3 c = paint(vK, vQ, normalize(vN), m, e, vT, vF);
-      c += vec3(1.0, 0.1, 0.16) * smoothstep(0.045, 0.0, gap) * step(uScan, 0.999);
       /* clear plastic: you see through its faces, and its edges catch the light */
       float clear = vK > 2.5 ? 0.15 + 0.6 * max(0.85 * smoothstep(0.03, 0.4, 1.0 - abs(normalize(vN).z)), pow(1.0 - abs(dot(m, e)), 1.3)) : 1.0;
       gl_FragColor = vec4(c, clear);

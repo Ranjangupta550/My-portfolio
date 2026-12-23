@@ -40,7 +40,7 @@ export default function Wins() {
         {WINS.map(({ photo, alt, tall, focus, title, line }, i) => (
           <article key={photo} data-win className="page flex items-end gap-x-[3.4vw] gap-y-7 pb-[max(6.5rem,13svh)] pt-[7svh] max-[899px]:flex-col max-[899px]:items-start max-[899px]:justify-center max-[899px]:!pr-9 motion-safe:absolute motion-safe:inset-0 motion-reduce:py-12 min-[900px]:!pr-[10.5vw]">
             <div data-photo className={`shrink-0 overflow-hidden rounded-[10px] ${tall ? 'aspect-[3/4] h-[min(80svh,46vw)] max-[899px]:h-[46svh]' : 'aspect-[4/3] w-[min(52vw,106svh)] max-[899px]:w-full'}`}>
-              <img src={photo} alt={alt} className="size-full object-cover" style={{ objectPosition: focus }} />
+              <img src={photo} alt={alt} width={800} height={tall ? 1066 : 600} loading="lazy" decoding="async" className="size-full object-cover" style={{ objectPosition: focus }} />
             </div>
             <div className="min-w-0">
               <h2 aria-label={title.join(' ')} data-point={line ? undefined : `win-${i}`} className="display w-fit text-[min(6.8vw,17svh)] max-[899px]:text-[min(17vw,9svh)]">

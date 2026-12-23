@@ -8,10 +8,11 @@ export default function Opening({ project: p, onStep }) {
   return (
     <motion.div exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="page absolute inset-x-0 bottom-[clamp(5.5rem,13svh,8rem)] top-20 grid items-center gap-x-[5vw] gap-y-6 overflow-y-auto pb-4 pt-4 max-[899px]:pb-1 max-[899px]:pt-2 min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] max-[899px]:content-start">
       <div className="min-[900px]:order-2">
-        <motion.img layoutId={`pic-${p.id}`} src={p.cover} alt="" transition={{ type: 'spring', stiffness: 220, damping: 30 }} className="aspect-[4/3] max-h-[min(66svh,calc(100svh-15rem))] w-full rounded-[14px] object-cover max-[899px]:aspect-[9/5] max-[899px]:object-[50%_30%]" />
+        <motion.img layoutId={`pic-${p.id}`} src={p.cover} alt="" width={1600} height={1200} decoding="async" transition={{ type: 'spring', stiffness: 220, damping: 30 }} className="aspect-[4/3] max-h-[min(66svh,calc(100svh-15rem))] w-full rounded-[14px] object-cover max-[899px]:aspect-[9/5] max-[899px]:object-[50%_30%]" />
       </div>
       <div>
-        <h2 id="tour-title" aria-label={p.name} className={`display ${p.name.includes(' ') ? 'text-[clamp(3.2rem,min(6.9vw,14svh),7.4rem)]' : 'text-[clamp(3.6rem,min(8.6vw,19svh),9rem)]'}`}>
+        <h2 id="tour-title" aria-label={p.name} className={`display ${p.name.includes(' ') || p.Mark ? 'text-[clamp(3.2rem,min(6.9vw,14svh),7.4rem)]' : 'text-[clamp(3.6rem,min(8.6vw,19svh),9rem)]'}`}>
+          {p.Mark && <motion.span aria-hidden="true" className="mr-[0.16em] inline-block align-top" initial={{ opacity: 0, rotate: -180, scale: 0.4 }} animate={{ opacity: 1, rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 15 }}><p.Mark className="mt-[0.09em] size-[0.72em]" /></motion.span>}
           {p.name.split(' ').map((w, i) => (
             <span key={w} aria-hidden="true" className="mr-[0.2em] inline-block overflow-hidden pt-[0.06em] align-top"><motion.span className="inline-block" initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ delay: 0.1 + i * 0.08, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>{w}</motion.span></span>
           ))}

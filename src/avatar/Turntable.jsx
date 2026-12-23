@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { pointer, prefersReducedMotion } from '../lib/store.js'
-import { SETS, frameAt, loadFrames, nearest } from './frames.js'
+import { frameAt, loadFrames, nearest, setFor } from './frames.js'
 import Stage, { useHand } from './Stage.jsx'
-import { damp, facing, newTurn, stepTurn } from './turn.js'
+import { arrival, damp, facing, newTurn, stepTurn } from './turn.js'
 
 /* a sheet of red code, used to draw the avatar before it turns solid */
 function codeSheet(size) {
@@ -17,30 +17,57 @@ function codeSheet(size) {
   return c
 }
 
-/* Ranjan's avatar. It arrives as red code while it makes one full turn, a scan line makes
-   it solid, then it follows the cursor. Drag it, or press the button, to see every side. */
-export default function Turntable({ active, fallback }) {
+/* Ranjan's avatar. It arrives as red code and becomes solid from the bottom up, then follows
+   the cursor. Drag it, or press the button, to see every side.
+   `reveal` says how far along it is and belongs to About.jsx, which moves it with the
+   words. There is no clock in here, so the picture and the words cannot drift apart. */
+export default function Turntable({ active, reveal, fallback }) {
   const canvas = useRef()
-  const { hand, seen, stage } = useHand()
-  const [ready, setReady] = useState(false)
+  const hand = useHand()
+  const [ready, setReady] = useState(false) // there is a picture to draw
+  const [turns, setTurns] = useState(false) // there are enough to turn smoothly
   const [failed, setFailed] = useState(false)
-  const [set] = useState(() => (window.innerWidth < 900 ? SETS.small : SETS.large))
+  const [set] = useState(() => setFor(window.innerWidth))
   const frames = useRef(null)
   frames.current ??= new Array(set.count).fill(null)
+  const rest = useRef(null)
   const turn = useRef(null)
-  turn.current ??= { ...newTurn(prefersReducedMotion()), look: 0 }
+  turn.current ??= { ...newTurn(), look: 0 }
 
   useEffect(() => {
     let gone = false
-    loadFrames(set, frames.current, () => gone).then((more) => { if (!gone) { setReady(true); more() } }).catch((e) => {
+    loadFrames(set, frames.current, () => gone, () => setReady(true)).then((more) => {
+      if (gone) return
+      rest.current = more
+      setTurns(true)
+    }).catch((e) => {
       console.error('The avatar failed to load, showing one picture instead', e)
       if (!gone) setFailed(true)
     })
     return () => {
       gone = true
+      rest.current = null
       frames.current.forEach((f, i, all) => { f?.close(); all[i] = null })
     }
   }, [set])
+
+  /* Defer loading the dense circle frames until the visitor actually reaches #about. */
+  useEffect(() => {
+    if (!active || !turns || !rest.current) return
+    const loadMore = rest.current
+    rest.current = null
+    loadMore()
+  }, [active, turns])
+
+  /* Face the front again for the next time it comes into view. */
+  useEffect(() => {
+    if (!active) {
+      turn.current = { ...newTurn(), look: 0 }
+      Object.assign(hand.current, { held: false, spin: false, angle: 0, speed: 0 })
+      const el = canvas.current
+      if (el) el.getContext('2d')?.clearRect(0, 0, el.width, el.height)
+    }
+  }, [active, hand])
 
   useEffect(() => {
     if (!active || !ready || failed) return
@@ -68,11 +95,12 @@ export default function Turntable({ active, fallback }) {
       last = now
       const m = turn.current
       const h = hand.current
-      stepTurn(m, h, dt, seen)
-      m.look = damp(m.look, still ? 0 : facing(m, h) * pointer.x * 0.32, 4, dt)
-      const img = nearest(frames.current, frameAt(h.angle + m.look, set.count))
+      const { arrived, solid } = reveal.current
+      stepTurn(m, h, dt)
+      m.look = damp(m.look, still ? 0 : facing(arrived, h) * pointer.x * 0.32, 4, dt)
+      const img = nearest(frames.current, frameAt(arrival(arrived) + h.angle + m.look, set.count))
       if (!img) return
-      const forming = m.intro < 1
+      const forming = solid < 1
       if (img === shown && !forming) return
       shown = forming ? null : img
       const k = Math.min(H / img.height, W / img.width)
@@ -81,7 +109,7 @@ export default function Turntable({ active, fallback }) {
       g.clearRect(0, 0, W, H)
       if (!forming) return g.drawImage(img, x, y, w, t)
       /* code above the line, the real picture below it */
-      const line = H - t * Math.min(1, Math.max(0, (m.intro - 0.4) / 0.45))
+      const line = H - t * solid
       l.globalCompositeOperation = 'source-over'
       l.clearRect(0, 0, W, H)
       l.drawImage(img, x, y, w, t)
@@ -91,7 +119,7 @@ export default function Turntable({ active, fallback }) {
       l.setTransform(1, 0, 0, 1, 0, fall)
       l.fillRect(0, -fall, W, H)
       l.setTransform(1, 0, 0, 1, 0, 0)
-      g.globalAlpha = Math.min(1, m.intro * 5)
+      g.globalAlpha = Math.min(1, arrived * 8)
       if (line > 0) g.drawImage(layer, 0, 0, W, line, 0, 0, W, line)
       g.globalAlpha = 1
       g.save()
@@ -100,17 +128,11 @@ export default function Turntable({ active, fallback }) {
       g.clip()
       g.drawImage(img, x, y, w, t)
       g.restore()
-      if (line < H && line > y) {
-        g.fillStyle = 'rgba(255, 45, 62, .28)'
-        g.fillRect(x, line - H * 0.012, w, H * 0.024)
-        g.fillStyle = '#ff2d3e'
-        g.fillRect(x, line - 1, w, 2)
-      }
     }
     id = requestAnimationFrame(draw)
     return () => { cancelAnimationFrame(id); watch.disconnect() }
-  }, [active, ready, failed, seen, set, hand])
+  }, [active, ready, failed, reveal, set, hand])
 
   if (failed) return fallback
-  return <Stage hand={hand} stage={stage}><canvas ref={canvas} className="block size-full" /></Stage>
+  return <Stage hand={hand}><canvas ref={canvas} className="block size-full" /></Stage>
 }

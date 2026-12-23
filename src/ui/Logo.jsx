@@ -1,8 +1,7 @@
 const files = import.meta.glob('../assets/logos/*.svg', { eager: true, query: '?url', import: 'default' })
 
-/* A tool's logo in the site's own colour. The file is used as a stencil, so blue and
-   yellow brand colours cannot break the theme. */
+/* A tool's logo in its own colours, straight on the page. Brand colours too dark for a
+   black page are a shade lighter in the file itself. */
 export default function Logo({ name, className = '' }) {
-  const mask = `url("${files[`../assets/logos/${name}.svg`]}") center / contain no-repeat`
-  return <span aria-hidden="true" className={`inline-block shrink-0 bg-current ${className}`} style={{ mask, WebkitMask: mask }} />
+  return <img data-logo src={files[`../assets/logos/${name}.svg`]} alt="" width={32} height={32} loading="lazy" decoding="async" draggable="false" className={`inline-block shrink-0 object-contain ${className}`} />
 }

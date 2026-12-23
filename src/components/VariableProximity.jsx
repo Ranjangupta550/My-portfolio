@@ -120,14 +120,24 @@ const VariableProximity = forwardRef((props, ref) => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
 
-    measure();
     const parent = root.parentElement;
     const observer = parent && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(queue) : null;
-    if (parent) observer?.observe(parent);
-    document.fonts?.ready.then(() => queue());
+    /* Measuring makes the browser lay out the whole page, so wait until this is close. */
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        measure();
+        if (parent) observer?.observe(parent);
+        document.fonts?.ready.then(() => queue());
+      },
+      { rootMargin: '150% 0px' }
+    );
+    near.observe(root);
 
     return () => {
       live = false;
+      near.disconnect();
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };

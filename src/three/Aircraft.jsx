@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { BufferGeometry, CanvasTexture, CatmullRomCurve3, DoubleSide, Float32BufferAttribute, MeshPhysicalMaterial, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three'
+import { BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, DoubleSide, Float32BufferAttribute, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, TubeGeometry, Vector3 } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /* A fixed-wing VTOL aircraft: it cruises on the rear propeller and lands on four lift
    rotors. Every part is built in code, so there is no model file to download.
@@ -38,7 +39,7 @@ const hullPoint = ([z, w, top, bottom, n, yc], a) => {
   const q = Math.sin(a)
   return [Math.sign(c) * Math.abs(c) ** (2 / n) * w, yc + Math.sign(q) * Math.abs(q) ** (2 / n) * (q > 0 ? top : bottom), z]
 }
-const hull = (keys, around = 72, per = 10) => skin(refine(keys, per).map((s) => Array.from({ length: around + 1 }, (_, i) => hullPoint(s, (i / around) * Math.PI * 2))))
+const hull = (keys, around = 36, per = 6) => skin(refine(keys, per).map((s) => Array.from({ length: around + 1 }, (_, i) => hullPoint(s, (i / around) * Math.PI * 2))))
 
 /* Wings, tail and legs share one builder: an aerofoil swept through space.
    Section: x, y, leading edge z, chord, thickness, bank angle. Banking the last few
@@ -48,7 +49,7 @@ const foilPoint = ([x, y, z, chord, t, bank], u, side) => {
   const h = (side * k + 0.05 * u * (1 - u)) * chord
   return [x - Math.sin(bank) * h, y + Math.cos(bank) * h, z - u * chord]
 }
-const foil = (keys, per = 8, around = 26) =>
+const foil = (keys, per = 5, around = 14) =>
   skin(refine(keys, per).map((s) => {
     const ring = []
     for (let i = 0; i <= around * 2; i++) {
@@ -61,7 +62,7 @@ const foil = (keys, per = 8, around = 26) =>
 const mirror = (keys) => keys.map(([x, y, z, c, t, b]) => [-x, y, z, c, t, -b])
 
 /* A fine dark line lying on a surface: panel gaps and control-surface hinges. */
-const line = (points, closed = false, r = 0.0011) => new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p)), closed), points.length * 6, r, 6, closed)
+const line = (points, closed = false, r = 0.0011) => new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p)), closed), points.length === 2 ? 1 : points.length * 6, r, 6, closed)
 
 /* Fill in extra sections between the given ones so curves stay smooth. */
 function refine(keys, per = 8) {
@@ -85,8 +86,8 @@ function refine(keys, per = 8) {
 function bladeGeometry(length, mirror) {
   const pos = []
   const idx = []
-  const along = 26
-  const around = 14
+  const along = 16
+  const around = 10
   for (let i = 0; i <= along; i++) {
     const f = i / along
     const chord = 0.036 + 0.062 * Math.sin(Math.min(1, f * 2.1) * Math.PI * 0.5) * (1 - f * 0.62) - (f > 0.94 ? (f - 0.94) * 0.7 : 0)
@@ -114,23 +115,30 @@ function bladeGeometry(length, mirror) {
 /* A spinning propeller as the eye sees it: two soft streaks on a faint disc. */
 function propBlur() {
   const c = document.createElement('canvas')
-  c.width = c.height = 512
+  c.width = c.height = 256
   const x = c.getContext('2d')
-  const g = x.createConicGradient(0, 256, 256)
+  const g = x.createConicGradient(0, 128, 128)
   for (let i = 0; i <= 24; i++) {
     const a = 0.1 + 0.5 * Math.abs(Math.cos((i / 24) * Math.PI * 2)) ** 5
     g.addColorStop(i / 24, `rgba(255,255,255,${a})`)
   }
   x.fillStyle = g
-  x.fillRect(0, 0, 512, 512)
+  x.fillRect(0, 0, 256, 256)
   return new CanvasTexture(c)
 }
+
+/* The magnets around a motor, as one piece. The graphics card is slow at being told to draw,
+   not at drawing: 14 small boxes cost 14 orders, one ring of boxes costs one. */
+const magnets = () => mergeGeometries(Array.from({ length: 14 }, (_, i) => {
+  const a = (i / 14) * Math.PI * 2
+  return new BoxGeometry(0.006, 0.044, 0.018).rotateY(-a).translate(Math.cos(a) * 0.1125, 0.06, Math.sin(a) * 0.1125)
+}))
 
 const BELL = [[0.001, 0.112], [0.05, 0.112], [0.085, 0.106], [0.112, 0.09], [0.12, 0.074], [0.12, 0.004], [0.113, 0], [0.001, 0]].map(([x, y]) => ({ x, y }))
 
 const SPINNER = [[0.1, 0], [0.098, 0.03], [0.086, 0.08], [0.062, 0.13], [0.03, 0.165], [0.001, 0.178]].map(([x, y]) => ({ x, y }))
 
-function Rotor({ dir, spin, park, mats, blade, spinner, ...place }) {
+function Rotor({ dir, spin, park, mats, ring, blade, spinner, ...place }) {
   const prop = useRef()
   const blur = useRef()
   useFrame((_, dt) => {
@@ -148,19 +156,12 @@ function Rotor({ dir, spin, park, mats, blade, spinner, ...place }) {
   return (
     <group {...place}>
       <mesh position={[0, 0.0, 0]} castShadow material={mats.metal}>
-        <cylinderGeometry args={[0.104, 0.104, 0.05, 40]} />
+        <cylinderGeometry args={[0.104, 0.104, 0.05, 24]} />
       </mesh>
       <mesh position={[0, 0.03, 0]} castShadow material={mats.dark}>
-        <latheGeometry args={[BELL, 56]} />
+        <latheGeometry args={[BELL, 28]} />
       </mesh>
-      {Array.from({ length: 14 }, (_, i) => {
-        const a = (i / 14) * Math.PI * 2
-        return (
-          <mesh key={i} position={[Math.cos(a) * 0.1125, 0.06, Math.sin(a) * 0.1125]} rotation={[0, -a, 0]} material={mats.metal}>
-            <boxGeometry args={[0.006, 0.044, 0.018]} />
-          </mesh>
-        )
-      })}
+      <mesh geometry={ring} material={mats.metal} />
       <group ref={prop} position={[0, 0.166, 0]} rotation={[0, park, 0]}>
         <mesh material={mats.metal} castShadow>
           <cylinderGeometry args={[0.036, 0.046, 0.05, 28]} />
@@ -174,11 +175,11 @@ function Rotor({ dir, spin, park, mats, blade, spinner, ...place }) {
       </group>
       {spinner && (
         <mesh position={[0, 0.15, 0]} castShadow material={mats.dark}>
-          <latheGeometry args={[SPINNER, 48]} />
+          <latheGeometry args={[SPINNER, 24]} />
         </mesh>
       )}
       <mesh ref={blur} position={[0, 0.172, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.06, 0.735, 72]} />
+        <ringGeometry args={[0.06, 0.735, 36]} />
         <meshBasicMaterial map={mats.streaks} color="#c9cfe0" transparent opacity={0} side={DoubleSide} depthWrite={false} />
       </mesh>
     </group>
@@ -283,13 +284,15 @@ function build() {
   const straight = (pts) => pts.slice(1).map((p, i) => line([pts[i], p], false, 0.0009))
   const lines = [line(hatch, true)]
   for (const h of [hinge(WING, 0.385, 0.8, 0.74), hinge(TAIL, 0.05, 0.255, 0.68)]) lines.push(...straight(h), ...straight(flip(h)))
+  const dots = [onBody(0.41, Math.PI / 2), onFoil(WING, BOOM_X, 0.22), onFoil(WING, BOOM_X, 0.6), ...flip([onFoil(WING, BOOM_X, 0.22), onFoil(WING, BOOM_X, 0.6)])]
+  /* Parts that share a paint and never move apart are joined, so each paint is one order. */
   return {
-    white: [hull(BODY), ...both(WING), ...both(WINGLET), ...both(TAIL), ...legs, foil(FIN)],
-    boom: hull(BOOM, 40),
-    lines,
+    white: mergeGeometries([hull(BODY), ...both(WING), ...both(WINGLET), ...both(TAIL), ...legs, foil(FIN)]),
+    boom: hull(BOOM, 24, 6),
+    marks: mergeGeometries([...lines, ...dots.map((p) => new SphereGeometry(0.0036, 14, 10).scale(1, 0.3, 1).translate(...p))]),
+    ring: magnets(),
     blade: bladeGeometry(0.68, false),
     bladeR: bladeGeometry(0.68, true),
-    dots: [onBody(0.41, Math.PI / 2), onFoil(WING, BOOM_X, 0.22), onFoil(WING, BOOM_X, 0.6), ...flip([onFoil(WING, BOOM_X, 0.22), onFoil(WING, BOOM_X, 0.6)])],
   }
 }
 
@@ -302,15 +305,14 @@ export function Aircraft({ lift, push }) {
   return (
     <group scale={SCALE}>
       <group position={[0, -FEET, 0]}>
-        {geo.white.map((g, i) => <mesh key={i} geometry={g} material={mats.white} castShadow receiveShadow />)}
-        {geo.lines.map((g, i) => <mesh key={i} geometry={g} material={mats.gap} />)}
-        {geo.dots.map((p, i) => <mesh key={i} position={p} material={mats.gap} scale={[1, 0.3, 1]}><sphereGeometry args={[0.0036, 14, 10]} /></mesh>)}
+        <mesh geometry={geo.white} material={mats.white} castShadow receiveShadow />
+        <mesh geometry={geo.marks} material={mats.gap} />
         {[1, -1].map((s) => (
           <group key={s}>
             <mesh geometry={geo.boom} position={[s * BOOM_X, 0, 0]} material={mats.white} castShadow receiveShadow />
             {/* front rotors sit on the boom, rear ones hang below it */}
-            <Rotor position={[s * BOOM_X, -0.034, 0.534]} scale={0.29} dir={s} spin={lift} park={Math.PI / 2} mats={mats} blade={s > 0 ? geo.blade : geo.bladeR} />
-            <Rotor position={[s * BOOM_X, -0.076, -0.226]} rotation={[Math.PI, 0, 0]} scale={0.29} dir={s} spin={lift} park={Math.PI / 2} mats={mats} blade={s > 0 ? geo.blade : geo.bladeR} />
+            <Rotor position={[s * BOOM_X, -0.034, 0.534]} scale={0.29} dir={s} spin={lift} park={Math.PI / 2} mats={mats} ring={geo.ring} blade={s > 0 ? geo.blade : geo.bladeR} />
+            <Rotor position={[s * BOOM_X, -0.076, -0.226]} rotation={[Math.PI, 0, 0]} scale={0.29} dir={s} spin={lift} park={Math.PI / 2} mats={mats} ring={geo.ring} blade={s > 0 ? geo.blade : geo.bladeR} />
             {/* position lights, as on real aircraft: red on its left wing, green on its right */}
             <mesh position={[s * 0.887, -0.004, 0.106]}>
               <sphereGeometry args={[0.0055, 18, 12]} />
@@ -318,7 +320,7 @@ export function Aircraft({ lift, push }) {
             </mesh>
           </group>
         ))}
-        <Rotor position={[0, 0.008, -0.482]} rotation={[-Math.PI / 2, 0, 0]} scale={0.265} dir={1} spin={push} park={0} mats={mats} blade={geo.blade} spinner />
+        <Rotor position={[0, 0.008, -0.482]} rotation={[-Math.PI / 2, 0, 0]} scale={0.265} dir={1} spin={push} park={0} mats={mats} ring={geo.ring} blade={geo.blade} spinner />
         <mesh position={[0, -0.034, 0.22]}>
           <sphereGeometry args={[0.007, 18, 12]} />
           <meshBasicMaterial color="#8a8480" />

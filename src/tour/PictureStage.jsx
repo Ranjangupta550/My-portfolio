@@ -27,7 +27,7 @@ export default function PictureStage({ project, focus = [50, 50, 1] }) {
   }
   return (
     <motion.div className="absolute" style={{ width: wide, height: high, left: (w - wide) / 2, top: (h - high) / 2 }} animate={{ x: move(x, wide, w), y: move(y + lift / zoom, high, h), scale: zoom }} initial={false} transition={{ duration: 1.3, ease: [0.65, 0, 0.2, 1] }}>
-      <img src={project.cover} alt="" className="size-full object-cover" />
+      <img src={project.cover} alt="" width={1600} height={1200} decoding="async" className="size-full object-cover" />
     </motion.div>
   )
 }

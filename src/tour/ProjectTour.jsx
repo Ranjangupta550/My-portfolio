@@ -5,11 +5,12 @@ import Opening from './Opening.jsx'
 import PictureStage from './PictureStage.jsx'
 import StepText from './StepText.jsx'
 
-/* Plays any project from src/projects as a full-screen tour. Next, the arrow keys and
-   the scroll wheel all move one step. */
+/* Plays any project from src/projects as a full-screen tour. Arrow keys, number keys (1..N),
+   touch swipes, and the scroll wheel all move steps cleanly. */
 export default function ProjectTour({ project, next, onNext, onClose }) {
   const ref = useRef()
   const forward = useRef()
+  const touch = useRef(null)
   const [step, setStep] = useState(0) // 0 is the opening screen
   const last = project.steps.length
   const go = (by) => setStep((s) => Math.max(0, Math.min(last, s + by)))
@@ -22,7 +23,8 @@ export default function ProjectTour({ project, next, onNext, onClose }) {
   useEffect(() => {
     const keys = (e) => {
       if (e.key === 'ArrowRight') go(1)
-      if (e.key === 'ArrowLeft') go(-1)
+      else if (e.key === 'ArrowLeft') go(-1)
+      else if (e.key >= '1' && e.key <= String(last)) setStep(Number(e.key))
     }
     /* One flick of the wheel is many events; count it as one step. */
     let quiet = 0
@@ -33,12 +35,26 @@ export default function ProjectTour({ project, next, onNext, onClose }) {
         quiet = now + 900
       } else if (now < quiet) quiet = Math.max(quiet, now + 120)
     }
+    const onTouchStart = (e) => {
+      if (e.touches.length === 1) touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    }
+    const onTouchEnd = (e) => {
+      if (!touch.current || e.changedTouches.length !== 1) return
+      const dx = e.changedTouches[0].clientX - touch.current.x
+      const dy = e.changedTouches[0].clientY - touch.current.y
+      touch.current = null
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1)
+    }
     const el = ref.current
     window.addEventListener('keydown', keys)
     el.addEventListener('wheel', wheel, { passive: true })
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchend', onTouchEnd, { passive: true })
     return () => {
       window.removeEventListener('keydown', keys)
       el.removeEventListener('wheel', wheel)
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchend', onTouchEnd)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last])
@@ -68,7 +84,7 @@ export default function ProjectTour({ project, next, onNext, onClose }) {
       <AnimatePresence>
         {now?.photo && (
           <motion.div key={now.photo.src} className="absolute inset-0 bg-page" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-            <motion.img src={now.photo.src} alt={now.photo.alt} initial={{ clipPath: 'inset(0% 0% 100% 0% round 14px)' }} animate={{ clipPath: 'inset(0% 0% 0% 0% round 14px)' }} transition={{ duration: 0.8, ease: [0.65, 0, 0.2, 1] }} className="absolute right-[4.4vw] top-24 h-[62svh] w-[min(58vw,56rem)] object-cover object-[50%_35%] max-[899px]:h-[40svh] max-[899px]:w-[91.2vw]" />
+            <motion.img src={now.photo.src} alt={now.photo.alt} decoding="async" initial={{ clipPath: 'inset(0% 0% 100% 0% round 14px)' }} animate={{ clipPath: 'inset(0% 0% 0% 0% round 14px)' }} transition={{ duration: 0.8, ease: [0.65, 0, 0.2, 1] }} className="absolute right-[4.4vw] top-24 h-[62svh] w-[min(58vw,56rem)] object-cover object-[50%_35%] max-[899px]:h-[40svh] max-[899px]:w-[91.2vw]" />
           </motion.div>
         )}
       </AnimatePresence>
@@ -90,7 +106,7 @@ export default function ProjectTour({ project, next, onNext, onClose }) {
       </div>
 
       <div className="page pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-x-10 gap-y-6 pb-[clamp(1.4rem,5svh,3.2rem)] max-[899px]:flex-col max-[899px]:items-start">
-        {now ? <StepText id={`${project.id}-${step}`} title={now.title} text={now.text} after={step === last ? `Built with ${project.stack}.` : null} /> : <p className="text-soft max-[899px]:hidden">Built with {project.stack}.</p>}
+        {now ? <StepText id={`${project.id}-${step}`} title={now.title} text={now.text} after={step === last ? `Built with ${project.stack}.` : null} /> : <p className="text-soft max-[899px]:text-[15px]"><span className="max-[899px]:hidden">Built with {project.stack}. </span>{project.note && <span className="min-[900px]:block">{project.note}</span>}</p>}
         <div className="pointer-events-auto flex shrink-0 flex-wrap gap-3 max-[520px]:gap-2 max-[520px]:[&>*]:px-4 max-[520px]:[&>*]:text-[15px]">
           {(step === 0 || step === last) && project.link && <a href={project.link.href} target="_blank" rel="noreferrer" className="btn bg-white/15 hover:bg-white hover:text-page">{project.link.label}</a>}
           {step > 0 && <button onClick={() => go(-1)} className="btn bg-white/15 hover:bg-white hover:text-page">Back</button>}

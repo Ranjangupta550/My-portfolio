@@ -10,7 +10,7 @@ export function useDraw(active, still, draw) {
   latest.current = draw
   useEffect(() => {
     if (prefersReducedMotion()) return latest.current(still, parts.current)
-    if (!active) return
+    if (!active) return latest.current(0, parts.current) // ready to start, not blank
     const start = gsap.ticker.time
     const tick = (time) => latest.current(time - start, parts.current)
     gsap.ticker.add(tick)

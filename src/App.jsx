@@ -1,8 +1,10 @@
 import { useSmoothScroll } from './lib/scroll.js'
 import Embers from './ui/Embers.jsx'
 import Loader from './ui/Loader.jsx'
+import PointerEffect from './ui/PointerEffect.jsx'
 import TourBar from './ui/TourBar.jsx'
 import Guide from './guide/Guide.jsx'
+import { useSteps } from './guide/useSteps.js'
 import Hero from './sections/Hero.jsx'
 import About from './sections/About.jsx'
 import System from './sections/System.jsx'
@@ -17,6 +19,7 @@ import Contact from './sections/Contact.jsx'
 /* The page is a tour: each section is one stop, in the order of STOPS in content/profile.js. */
 export default function App() {
   useSmoothScroll()
+  useSteps()
   return (
     <>
       <Embers />
@@ -34,6 +37,7 @@ export default function App() {
       </main>
       <Guide />
       <TourBar />
+      <PointerEffect />
       <Loader />
     </>
   )

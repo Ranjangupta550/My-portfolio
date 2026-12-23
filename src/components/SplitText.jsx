@@ -53,6 +53,7 @@ const getEffect = (effect, em) => {
 };
 
 const SplitText = ({
+  id,
   text,
   className = '',
   delay = 50,
@@ -82,6 +83,16 @@ const SplitText = ({
   const liveRef = useRef({ trigger, hoverEffect, accentColor });
   const [fontsLoaded, setFontsLoaded] = useState(fontsAreLoaded);
   const [ready, setReady] = useState(false);
+  const [near, setNear] = useState(false);
+
+  /* Splitting measures every letter, which makes the browser lay out the whole page.
+     Wait until the text is about to come into view. */
+  useEffect(() => {
+    if (near || !ref.current) return undefined;
+    const look = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '150% 0px' });
+    look.observe(ref.current);
+    return () => look.disconnect();
+  }, [near]);
 
   useIsoLayoutEffect(() => {
     onCompleteRef.current = onLetterAnimationComplete;
@@ -102,8 +113,7 @@ const SplitText = ({
   useGSAP(
     () => {
       const el = ref.current;
-      if (!el || !text || !fontsLoaded) return;
-      el.getBoundingClientRect();
+      if (!el || !text || !fontsLoaded || !near) return;
       if (!fontsAreLoaded()) {
         setFontsLoaded(false);
         return;
@@ -134,7 +144,9 @@ const SplitText = ({
       const start = `top ${startPct}%${sign}`;
       const unit = splitType.includes('chars') ? 'chars' : splitType.includes('words') ? 'words' : 'lines';
 
-      const em = parseFloat(getComputedStyle(el).fontSize) || 16;
+      const style = getComputedStyle(el);
+      const em = parseFloat(style.fontSize) || 16;
+      const baseColor = style.color;
       const custom = from !== undefined || to !== undefined;
       const look = getEffect(effect, em);
       const fromVars = custom ? { ...(from || DEFAULT_FROM) } : look.from;
@@ -172,7 +184,7 @@ const SplitText = ({
             pieces,
             { color: accent },
             {
-              color: getComputedStyle(el).color,
+              color: baseColor,
               duration: duration * 0.7,
               ease: 'power1.inOut',
               stagger: order,
@@ -392,7 +404,8 @@ const SplitText = ({
         trigger,
         loop,
         loopDelay,
-        fontsLoaded
+        fontsLoaded,
+        near
       ],
       scope: ref,
       revertOnUpdate: true
@@ -406,6 +419,7 @@ const SplitText = ({
   return (
     <Tag
       key={text}
+      id={id}
       ref={ref}
       className={`split-parent inline-block whitespace-normal ${clip ? 'overflow-hidden' : 'overflow-visible'} ${trigger === 'click' ? 'cursor-pointer' : ''} ${className}`}
       style={{

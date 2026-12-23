@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { JOURNEY, MOVE } from '../content/profile.js'
 import { useGsap } from '../lib/scroll.js'
+import Mark from '../projects/vaayu/Mark.jsx'
 
 /* Scrolling down walks you sideways through four stops. Each one fills the screen and holds
    still for a while, so there is only ever one thing to read. */
@@ -18,7 +19,7 @@ export default function Journey() {
       const begin = i ? at - MOVE * 0.5 : 0
       const words = stop.querySelectorAll('[data-w]')
       tl.from(stop.querySelector('[data-title]'), { fontWeight: 100, duration: 0.45, ease: 'none' }, begin)
-        .from(words, { opacity: 0.12, stagger: 0.3 / words.length, duration: 0.15, ease: 'none' }, begin)
+        .from(words, { opacity: 0.5, stagger: 0.3 / words.length, duration: 0.15, ease: 'none' }, begin)
     })
     trip.to({}, { duration: 1 }, (JOURNEY.length - 1) * (1 + MOVE))
   })
@@ -27,9 +28,13 @@ export default function Journey() {
       <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden pb-20 motion-reduce:static motion-reduce:h-auto motion-reduce:py-24">
         <ol ref={track} className="flex w-max motion-reduce:w-auto motion-reduce:flex-col motion-reduce:gap-20">
           {JOURNEY.map((j, i) => (
-            <li key={j.title} data-stop className="flex w-screen shrink-0 flex-col pl-[clamp(1.1rem,4.4vw,4.5rem)] pr-[9.4vw] motion-reduce:w-full">
-              <span aria-hidden="true" className="display text-[min(34vw,40svh,calc(50svh-6rem))] text-red">{i + 1}</span>
-              <h3 data-title className="display mt-[0.16em] whitespace-nowrap text-[min(12vw,26svh)] max-[760px]:text-[15.4vw]" style={{ fontWeight: 900 }}>{j.title}</h3>
+            <li key={j.title} data-stop className="flex w-screen shrink-0 flex-col overflow-hidden pl-[clamp(1.1rem,4.4vw,4.5rem)] pr-[clamp(1.4rem,9.4vw,6rem)] motion-reduce:w-full">
+              <div className="flex items-end justify-between gap-6">
+                <span aria-hidden="true" className="display text-[min(34vw,40svh,calc(50svh-6rem))] text-red">{i + 1}</span>
+                {/* the product it is about, with its own logo */}
+                {j.product && <span data-product aria-hidden="true" className="display mb-[0.12em] mr-[clamp(0.6rem,3.5vw,4rem)] flex items-center gap-[0.2em] text-[min(9vw,15svh)]"><Mark className="size-[0.86em]" />{j.product}</span>}
+              </div>
+              <h3 data-title className="display mt-[0.16em] whitespace-nowrap text-[min(12vw,26svh)] max-[760px]:text-[13.2vw]" style={{ fontWeight: 900 }}>{j.title}</h3>
               <p className="mt-[clamp(1rem,3svh,2rem)] min-h-[3.8em] max-w-[24em] text-[clamp(1.35rem,2.3vw,2.2rem)] font-medium leading-[1.25]">
                 {j.text.split(' ').map((w, k) => <span key={k} data-w>{w} </span>)}
               </p>

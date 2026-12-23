@@ -1,96 +1,151 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
+import { PerformanceMonitor } from '@react-three/drei'
 import { NeutralToneMapping, AdditiveBlending, BufferAttribute, CanvasTexture, BufferGeometry, MathUtils, Quaternion, Vector3 } from 'three'
 import { pointer, prefersReducedMotion } from '../lib/store.js'
 import { opened } from '../lib/start.js'
 import { subscribe, tourState } from '../guide/autopilot.js'
+import { FLIGHT, guideAt } from '../guide/handoff.js'
 import { Aircraft } from './Aircraft.jsx'
+import Room from './Room.jsx'
+import light from './light/studio.bin?url'
 
 const { smoothstep: smooth, lerp, damp } = MathUtils
 
 /* Seconds since the scene became visible, shared by the lights and the drone. */
-const show = { time: 0, wash: 0, landed: false }
+const show = { time: 0, wash: 0, landed: false, floorFade: 1, bright: 0 }
 /* It leaves when the tour starts, or when you scroll on by yourself, and comes back when
    you return to the top. */
-const leaving = () => !prefersReducedMotion() && (tourState().touring || window.scrollY > window.innerHeight * 0.15)
+const leaving = () => !prefersReducedMotion() && (tourState().touring || tourState().launching || window.scrollY > window.innerHeight * 0.15)
+const AWAY = 11 // how far off it is when it hands over to the guide
+const ray = new Vector3()
 
 /* ---------- The drone's entrance and landing ---------- */
 const UP = new Vector3(0, 1, 0)
+const GUIDE_VIEW = 2 * Math.tan((13 * Math.PI) / 180) * Math.hypot(1.5, 7.4) // how much of the world the guide's own camera sees, top to bottom
 const G = 9.8
 
-function Display({ yaw, onPass, onLand }) {
+function Display({ yaw, primed, onPass, onLand }) {
   const body = useRef()
   const lift = useRef(0)
   const push = useRef(0)
   const s = useRef(null)
   const mirror = useRef()
-  const tmp = useMemo(() => ({ acc: new Vector3(), up: new Vector3(), aim: new Vector3(), tilt: new Quaternion(), turn: new Quaternion() }), [])
+  const tmp = useMemo(() => ({ acc: new Vector3(), up: new Vector3(), aim: new Vector3(), goal: new Vector3(), tilt: new Quaternion(), turn: new Quaternion() }), [])
   const still = prefersReducedMotion()
 
   s.current ??= still
-    ? { pos: new Vector3(0, 0, 0), vel: new Vector3(), heading: 0, landed: true, back: 0, left: 0 }
-    : { pos: new Vector3(-0.9, 3.1, 13), vel: new Vector3(0, 0, -13), heading: Math.PI, landed: false, back: 1.7, left: 0 }
+    ? { pos: new Vector3(0, 0, 0), start: new Vector3(), vel: new Vector3(), heading: 0, landed: true, back: 0, left: 0, launch: false }
+    : { pos: new Vector3(-0.9, 3.1, 13), start: new Vector3(), vel: new Vector3(0, 0, -13), heading: Math.PI, landed: false, back: 1.7, left: 0, launch: false }
 
-  useFrame((_, frame) => {
+  useFrame(({ gl, camera, size }, frame) => {
     const d = s.current
     const t = show.time
     let dt = Math.min(frame, 0.05)
-    const out = leaving() && t > 1.7
+    const { touring, launching } = tourState()
+    const out = leaving() && (launching || t > 1.7)
     if (out !== !!d.out) {
       d.out = out
       d[out ? 'left' : 'back'] = t
-      if (out) d.landed = false
+      d.launch = out && (launching || touring)
+      if (out) {
+        d.landed = false
+        d.handed = 0
+        d.start.copy(d.pos)
+      }
     }
     show.landed = d.landed
-    if (!d.landed && t > 0.8) {
-      /* The flight is simulated, not keyframed. A controller asks for the push that would
-         bring the aircraft to its target, and the airframe pitches towards that push, so
-         the nose-up braking flare comes out of the physics instead of being drawn. */
-      for (let n = 0; n < 2; n++) {
-        const h = dt / 2
-        if (d.out) {
-          const up = t - d.left
-          tmp.aim.set(up < 0.8 ? 0 : 0.9, up < 0.8 ? 0.9 : 6, up < 0.8 ? 0 : -1.5)
-        } else tmp.aim.set(0, t < 1.75 ? 1.9 : Math.max(-0.05, 1.2 - Math.max(0, t - d.back - 1.2) * 0.85), t < 1.6 ? -3.2 : 0)
-        tmp.acc.copy(tmp.aim).sub(d.pos).multiplyScalar(6.2).addScaledVector(d.vel, -3.7).clampLength(0, d.out ? 5 : 17)
-        d.vel.addScaledVector(tmp.acc, h)
-        d.pos.addScaledVector(d.vel, h)
-      }
-      if (!d.passed && d.pos.z < 2.5) {
-        d.passed = true
-        onPass()
-      }
-      if (d.pos.y <= 0 && !d.out) {
-        d.pos.y = 0
-        d.vel.set(0, 0, 0)
-        d.landed = true
-        onLand()
-      }
-      /* The rear propeller and wings share the work, so it leans less than a quadcopter. */
-      tmp.up.copy(tmp.acc).multiplyScalar(0.45).add({ x: 0, y: G, z: 0 }).normalize()
-    } else tmp.up.copy(UP)
+    let scale = 1
+    let fade = 1
+    if (d.out && d.launch) {
+      /* One flight, from the floor to the top of the line at the right. It lifts straight up
+         on its rotors, turns, and flies off to where the guide plane is on the screen at this
+         moment. There it is as large as the guide and turned the same way, and the guide
+         takes its place. */
+      const e = t - d.left
+      const rise = smooth(e, 0, FLIGHT.rise)
+      const go = smooth(e, FLIGHT.turn, FLIGHT.there)
+      ray.set((guideAt.x / size.width) * 2 - 1, 1 - (guideAt.y / size.height) * 2, 0.5).unproject(camera).sub(camera.position).normalize()
+      const small = (AWAY * 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * guideAt.size) / (GUIDE_VIEW * size.height)
+      scale = small ** go // shrinks evenly to the eye, like something flying away
+      tmp.goal.copy(camera.position).addScaledVector(ray, AWAY)
+      tmp.goal.y -= 0.72 * small // the guide turns about its middle, this one stands on its feet
+      d.pos.copy(d.start)
+      d.pos.y += rise * 1.15
+      d.pos.lerp(tmp.goal, go)
+      d.pos.y += Math.sin(go * Math.PI) * 0.35
+      d.vel.set(0, 2, 0)
+      /* leans back to lift, then into the turn, and is level again on arrival */
+      tmp.up.set(0.42 * Math.sin(go * Math.PI), 1, 0.16 * Math.sin(rise * Math.PI) - 0.2 * Math.sin(go * Math.PI)).normalize()
+      d.arrive = -0.02 - Math.atan2(ray.x, -ray.z) - yaw.current.angle
+      if (e > FLIGHT.heroOut && guideAt.ready) d.handed += dt
+      fade = 1 - smooth(d.handed, 0, FLIGHT.swap)
+      show.bright = go // out of the lamp's reach it would go dark, so the sky lights it instead
+      show.floorFade = 1 - smooth(e, 0.15, 0.6)
+    } else {
+      show.bright = 0
+      show.floorFade = damp(show.floorFade, 1, 5, dt)
+      if (!d.landed && t > 0.8) {
+        /* The flight is simulated, not keyframed. A controller asks for the push that would
+           bring the aircraft to its target, and the airframe pitches towards that push, so
+           the nose-up braking flare comes out of the physics instead of being drawn. */
+        for (let n = 0; n < 2; n++) {
+          const h = dt / 2
+          if (d.out) {
+            const up = t - d.left
+            tmp.aim.set(up < 0.8 ? 0 : 0.9, up < 0.8 ? 0.9 : 6, up < 0.8 ? 0 : -1.5)
+          } else tmp.aim.set(0, t < 1.75 ? 1.9 : Math.max(-0.05, 1.2 - Math.max(0, t - d.back - 1.2) * 0.85), t < 1.6 ? -3.2 : 0)
+          tmp.acc.copy(tmp.aim).sub(d.pos).multiplyScalar(6.2).addScaledVector(d.vel, -3.7).clampLength(0, d.out ? 5 : 17)
+          d.vel.addScaledVector(tmp.acc, h)
+          d.pos.addScaledVector(d.vel, h)
+        }
+        if (!d.passed && d.pos.z < 2.5) {
+          d.passed = true
+          onPass()
+        }
+        if (d.pos.y <= 0 && !d.out) {
+          d.pos.y = 0
+          d.vel.set(0, 0, 0)
+          d.landed = true
+          onLand()
+        }
+        /* The rear propeller and wings share the work, so it leans less than a quadcopter. */
+        tmp.up.copy(tmp.acc).multiplyScalar(0.45).add({ x: 0, y: G, z: 0 }).normalize()
+      } else tmp.up.copy(UP)
+    }
 
-    d.heading = damp(d.heading, t > 1.7 || still ? 0 : Math.PI, 2.6, dt)
+    const targetHeading = d.out && d.launch ? (t - d.left < FLIGHT.turn ? 0 : d.arrive) : t > 1.7 || still ? 0 : Math.PI
+    d.heading = damp(d.heading, targetHeading, d.out && d.launch ? 7 : 2.6, dt)
     /* Transition: cruise on the rear propeller, then hand over to the lift rotors. */
-    push.current = still ? 0 : 1 - smooth(t, 1.7, 2.6)
-    lift.current = still ? 0 : d.landed ? damp(lift.current, 0, 1.15, dt) : damp(lift.current, smooth(t, 1.3, 1.85), 9, dt)
+    push.current = still ? 0 : d.out && d.launch ? damp(push.current, t - d.left > FLIGHT.turn ? 0.8 : 0, 6, dt) : 1 - smooth(t, 1.7, 2.6)
+    const idleLift = d.landed && primed ? 0.42 : 0
+    lift.current = still ? 0 : d.landed ? damp(lift.current, idleLift, primed ? 5 : 1.15, dt) : damp(lift.current, d.out ? 1 : smooth(t, 1.3, 1.85), 9, dt)
     if (lift.current < 0.004) lift.current = 0
-    show.wash = d.landed ? damp(show.wash, 0, 1.5, dt) : 1 - smooth(d.pos.y, 0.1, 2)
+    show.wash = d.landed ? (primed ? 0.14 : damp(show.wash, 0, 1.5, dt)) : 1 - smooth(d.pos.y, 0.1, 2)
 
-    /* drag to turn */
+    /* drag to turn + subtle pointer bank while parked */
     const y = yaw.current
     if (!y.held) {
       y.v *= Math.exp(-dt * 2.4)
       y.angle += y.v * dt
     }
+    const lookYaw = d.landed && !still ? pointer.x * 0.18 : 0
+    const lookPitch = d.landed && !still ? -pointer.y * 0.04 : 0
     tmp.tilt.slerp(tmp.turn.setFromUnitVectors(UP, tmp.up), 1 - Math.exp(-dt * 9))
     body.current.position.copy(d.pos)
-    body.current.quaternion.copy(tmp.tilt).multiply(tmp.turn.setFromAxisAngle(UP, d.heading - 0.6 + y.angle))
-    mirror.current.position.set(d.pos.x, -d.pos.y - 0.02, d.pos.z)
+    body.current.scale.setScalar(scale)
+    body.current.quaternion.copy(tmp.tilt).multiply(tmp.turn.setFromAxisAngle(UP, d.heading - 0.6 + y.angle + lookYaw))
+    body.current.rotation.x += lookPitch
+    /* the reflection sinks away faster than the aircraft climbs: without its floor it would
+       look like a second aircraft */
+    const gone = d.out && d.launch ? t - d.left : 0
+    mirror.current.visible = gone < 0.4
+    mirror.current.position.set(d.pos.x, -d.pos.y * (1 + gone * 7) - 0.02, d.pos.z)
+    mirror.current.scale.set(scale, -scale, scale)
     mirror.current.quaternion.copy(body.current.quaternion)
     mirror.current.quaternion.x *= -1
     mirror.current.quaternion.z *= -1
+    gl.domElement.style.opacity = String(fade)
   })
 
   return (
@@ -149,18 +204,18 @@ function Sparks({ count = 700 }) {
 /* ---------- The room ---------- */
 
 /* One soft white light that fades up as the aircraft arrives. The red edge is not a lamp:
-   it is a red card in the reflections (see Environment), so it can only ever draw a thin
+   it is a red card in the reflections (see tools/light/bake.js), so it can only ever draw a thin
    line on the aircraft and never spill onto the floor. */
 function Lights() {
   const key = useRef()
   useFrame(({ scene }) => {
     const up = prefersReducedMotion() ? 1 : smooth(show.time, 0.6, 3.4)
     key.current.intensity = up * 120
-    scene.environmentIntensity = 0.12 + up * 0.38
+    scene.environmentIntensity = 0.12 + up * 0.38 + show.bright * 0.9
   })
   return (
     <>
-      <spotLight ref={key} position={[2.2, 7.4, 2.6]} angle={0.42} penumbra={1} color="#fff6ee" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00012} shadow-normalBias={0.02} shadow-radius={6} shadow-camera-near={2} shadow-camera-far={14} />
+      <spotLight ref={key} position={[2.2, 7.4, 2.6]} angle={0.42} penumbra={1} color="#fff6ee" castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.00012} shadow-normalBias={0.02} shadow-radius={5} shadow-camera-near={2} shadow-camera-far={14} />
       <hemisphereLight args={['#ffffff', '#1a1514', 0.12]} />
     </>
   )
@@ -171,7 +226,7 @@ function Lights() {
 function Floor() {
   const paint = useRef()
   /* No light, no floor: it fades in with the lamp. */
-  useFrame(() => { paint.current.opacity = prefersReducedMotion() ? 1 : smooth(show.time, 0.6, 3) })
+  useFrame(() => { paint.current.opacity = (prefersReducedMotion() ? 1 : smooth(show.time, 0.6, 3)) * show.floorFade })
   const pool = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = c.height = 512
@@ -218,11 +273,11 @@ function Camera() {
 
 /* Once the aircraft is parked and nothing is moving, stop drawing. A still picture
    costs no battery, and the next mouse move wakes it. */
-function Rest({ yaw, asleep, setAsleep }) {
+function Rest({ yaw, primed, asleep, setAsleep }) {
   const seen = useRef({ x: 0, y: 0, since: 0 })
   useFrame((_, dt) => {
     const s = seen.current
-    const busy = show.time < 11 || !show.landed || yaw.current.held || Math.abs(yaw.current.v) > 0.01 || s.x !== pointer.x || s.y !== pointer.y
+    const busy = show.time < 11 || !show.landed || primed || tourState().launching || yaw.current.held || Math.abs(yaw.current.v) > 0.01 || s.x !== pointer.x || s.y !== pointer.y
     s.since = busy ? 0 : s.since + dt
     s.x = pointer.x
     s.y = pointer.y
@@ -289,40 +344,31 @@ function Drag({ yaw }) {
   return null
 }
 
-export default function Studio({ active, onReady, onPass, onLand }) {
+export default function Studio({ active, primed = false, onReady, onPass, onLand }) {
   const small = window.innerWidth < 900
   const [level, setLevel] = useState(small ? 1 : 2)
   const [asleep, setAsleep] = useState(false)
+  const [lit, setLit] = useState(false)
   const yaw = useRef({ angle: 0, v: 0, held: false })
   return (
     <Canvas
-      shadows
-      frameloop={!active ? 'never' : asleep ? 'demand' : 'always'}
+      /* The default kind is swapped for this one on the first frame, which would throw away
+         every shader Room has just got ready and build them again while the page waits. */
+      shadows="percentage"
+      frameloop={!active || !lit ? 'never' : asleep ? 'demand' : 'always'}
       dpr={Math.min(window.devicePixelRatio, [1, 1.35, 1.75][level])}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: 1 }}
       camera={{ fov: 32, near: 0.1, far: 60, position: [0, 1.3, 8.8] }}
-      onCreated={() => {
-        show.time = 0
-        requestAnimationFrame(onReady)
-      }}
+      onCreated={() => { show.time = 0 }}
     >
       {!asleep && <PerformanceMonitor onDecline={() => setLevel((l) => Math.max(0, l - 1))} />}
       <Camera />
       <Drag yaw={yaw} />
-      <Rest yaw={yaw} asleep={asleep} setAsleep={setAsleep} />
+      <Rest yaw={yaw} primed={primed} asleep={asleep} setAsleep={setAsleep} />
       <Lights />
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={['#2b2523']} />
-        <Lightformer form="rect" intensity={3.4} color="#fffaf2" position={[0, 6, 0.5]} rotation={[Math.PI / 2, 0, 0]} scale={[6, 2.4, 1]} />
-        <Lightformer form="rect" intensity={3} color="#ffffff" position={[-6, 2.6, 1]} scale={[0.6, 5, 1]} target={[0, 0.8, 0]} />
-        <Lightformer form="rect" intensity={2} color="#fff1de" position={[5, 3, 4]} scale={[0.8, 4, 1]} target={[0, 0.8, 0]} />
-        <Lightformer form="rect" intensity={3.6} color="#ff1f33" position={[-2, 1.6, -6]} scale={[9, 0.7, 1]} target={[0, 0.8, 0]} />
-        {/* black cards either side: how photographers give white objects a crisp edge */}
-        <Lightformer form="rect" intensity={1} color="#0d0b0a" position={[-3.5, 0.6, 5]} scale={[2.4, 2.4, 1]} target={[0, 0.8, 0]} />
-        <Lightformer form="rect" intensity={1} color="#0d0b0a" position={[6, 0.6, -2]} scale={[2.4, 2.4, 1]} target={[0, 0.8, 0]} />
-      </Environment>
+      <Room light={light} onReady={() => { setLit(true); requestAnimationFrame(onReady) }} />
       <Floor />
-      <Display yaw={yaw} onPass={onPass} onLand={onLand} />
+      <Display yaw={yaw} primed={primed} onPass={onPass} onLand={onLand} />
       <Sparks />
     </Canvas>
   )

@@ -6,6 +6,8 @@ import { prefersReducedMotion } from './store.js'
 
 gsap.registerPlugin(ScrollTrigger)
 let lenis = null
+let steer = null
+let landing = null
 
 /* Who animates what: GSAP owns everything tied to the scrollbar, Motion owns
    everything tied to a click or hover. They never touch the same element. */
@@ -16,8 +18,9 @@ export function useSmoothScroll() {
   }, [])
   useEffect(() => {
     if (prefersReducedMotion()) return
-    lenis = new Lenis({ lerp: 0.11 })
+    lenis = new Lenis({ lerp: 0.11, smoothKeyboard: true, virtualScroll: (push) => steer?.(push) ?? true })
     lenis.on('scroll', ScrollTrigger.update)
+    lenis.on('scroll', ({ isScrolling }) => watchers.forEach((f) => f(isScrolling === 'native')))
     const raf = (time) => lenis.raf(time * 1000)
     gsap.ticker.add(raf)
     gsap.ticker.lagSmoothing(0)
@@ -34,9 +37,28 @@ export function goTo(event) {
   const target = document.querySelector(event.currentTarget.getAttribute('href'))
   if (!target) return
   event.preventDefault()
-  if (lenis) lenis.scrollTo(target, { duration: 1.4 })
+  if (lenis) lenis.scrollTo(landing?.(target.id) ?? target, { duration: 1.4 })
   else target.scrollIntoView()
   history.replaceState(null, '', event.currentTarget.getAttribute('href'))
+}
+
+/* What guide/useSteps.js needs to turn a push into a step. */
+const watchers = new Set()
+const wave = (t) => (1 - Math.cos(Math.PI * t)) / 2
+export const setSteer = (f) => { steer = f }
+export const landAt = (f) => { landing = f }
+export const onScroll = (f) => {
+  watchers.add(f)
+  return () => watchers.delete(f)
+}
+export const isHeld = () => !lenis || lenis.isStopped
+export const scrollGoal = () => lenis.targetScroll
+export const scrollEnd = () => lenis.limit
+export const travel = (y, seconds) => lenis?.scrollTo(y, seconds ? { duration: seconds, easing: wave } : undefined)
+/* Stops a phone's own scrolling, which carries on after the finger has left. */
+export const seize = (y, seconds) => {
+  lenis?.stop()
+  lenis?.scrollTo(y, { duration: seconds, easing: wave, force: true, onComplete: () => lenis?.start() })
 }
 
 /* Scroll to a position over a set time. Resolves when it gets there or is stopped. */
@@ -54,12 +76,31 @@ export const stopGlide = () => {
 /* Hold the page still while a project is open. */
 export const holdScroll = (hold) => lenis?.[hold ? 'stop' : 'start']()
 
-/* Runs GSAP code scoped to a component and undoes it on unmount. */
-export function useGsap(ref, setup) {
+/* Sections set up their animations one at a time, with a breath between them, so the
+   browser can answer a tap in the middle. They are all done before the loading screen lifts. */
+const waiting = []
+const next = () => {
+  waiting.shift()?.()
+  if (waiting.length) setTimeout(next)
+}
+const takeTurn = (run) => {
+  if (waiting.push(run) === 1) setTimeout(next)
+}
+
+/* Runs GSAP code scoped to a component and undoes it on unmount. `first` skips the queue,
+   for what is on screen from the start. */
+export function useGsap(ref, setup, { first = false } = {}) {
   useEffect(() => {
     if (prefersReducedMotion()) return
-    const ctx = gsap.context(() => setup(gsap), ref)
-    return () => ctx.revert()
+    let ctx
+    let gone = false
+    const run = () => { if (!gone) ctx = gsap.context(() => setup(gsap), ref) }
+    if (first) run()
+    else takeTurn(run)
+    return () => {
+      gone = true
+      ctx?.revert()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DEEP, WIDE, dirt, route, seenAt } from '../src/projects/vaayu/air.js'
+import { DEEP, GCS, WIDE, dirt, route, seenAt, telemetryAt } from '../src/projects/vaayu/air.js'
 
 test('the drone never jumps, and stays over the area', () => {
   for (let i = 1; i <= 2000; i++) {
@@ -17,4 +17,9 @@ test('every place gets measured, the start before the end', () => {
 })
 test('the dirtiest air is at the big peak', () => {
   assert.ok(dirt(2.6, -0.9) > 1 && dirt(-3.6, 1.3) > 0.5 && dirt(7, 4) < 0.06)
+})
+test('GCS station stays inside the zone and telemetry rises with flight progress', () => {
+  assert.ok(Math.abs(GCS[0]) <= WIDE / 2 && Math.abs(GCS[2]) <= DEEP / 2)
+  const [early, mid] = [telemetryAt(0.05), telemetryAt(0.8)]
+  assert.ok(early.aqi > 0 && mid.packets > early.packets)
 })

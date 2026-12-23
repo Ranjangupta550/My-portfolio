@@ -1,8 +1,9 @@
-/* The little world Vaayu flies over: how dirty the air is at each place, and the route
-   that covers all of it. Plain functions, so they can be tested. */
+/* The little world Vaayu flies over: how dirty the air is at each place, the route
+   that covers all of it, and live readings sent to the GCS. Plain functions, so they can be tested. */
 export const WIDE = 15
 export const DEEP = 9
 export const HEIGHT = 2.9 // how high the drone flies
+export const GCS = [-6.3, 0.28, 3.6] // ground control station receiver at the edge of the zone
 const PASSES = 5
 const LANE = 1.7
 
@@ -37,4 +38,14 @@ export function seenAt(x, z) {
     if (d < best) [best, when] = [d, p.f]
   }
   return when
+}
+
+/* Simulated AQI and packet counter sent from the aircraft to the GCS along progress f. */
+export function telemetryAt(f) {
+  const p = route(f)
+  const level = dirt(p.x, p.z)
+  return {
+    aqi: Math.round(62 + level * 290),
+    packets: Math.max(1, Math.round(Math.min(1, Math.max(0, f)) * 240)),
+  }
 }

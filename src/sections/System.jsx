@@ -7,7 +7,7 @@ import { SCENES } from '../system/index.js'
 import { useOnScreen } from '../ui/useOnScreen.js'
 
 const row = 'page grid content-center items-center gap-x-6 gap-y-6 min-[900px]:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]'
-const stage = 'min-[900px]:h-[min(64svh,36rem)] min-[900px]:mr-[4.5vw] max-[899px]:mr-5 max-[899px]:h-[46svh]'
+const stage = 'min-[900px]:h-[min(64svh,36rem)] min-[900px]:mr-[4.5vw] max-[899px]:mr-8 max-[899px]:h-[46svh]'
 
 function Words({ word, pattern, text, still }) {
   const later = (delay) => (still ? {} : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.4 } })
@@ -26,6 +26,7 @@ export default function System() {
   const [root, , on] = useOnScreen()
   const still = prefersReducedMotion()
   const [step, setStep] = useState(0)
+  const [locked, setLocked] = useState(false) // the story starts when the screen holds still, not on the way in
   const [narrow, setNarrow] = useState(() => window.innerWidth < 900)
   useEffect(() => {
     const size = () => setNarrow(window.innerWidth < 900)
@@ -34,7 +35,7 @@ export default function System() {
   }, [])
   useEffect(() => {
     if (still) return
-    const st = ScrollTrigger.create({ trigger: root.current, start: 'top top', end: 'bottom bottom', onUpdate: (s) => setStep(Math.min(SYSTEM.length - 1, Math.floor(s.progress * SYSTEM.length))) })
+    const st = ScrollTrigger.create({ trigger: root.current, start: 'top top', end: 'bottom bottom', onToggle: (s) => setLocked(s.isActive), onUpdate: (s) => setStep(Math.min(SYSTEM.length - 1, Math.floor(s.progress * SYSTEM.length))) })
     return () => st.kill()
   }, [still, root])
   const title = <h2 id="system-title" className="text-[clamp(1.1rem,1.5vw,1.4rem)] font-semibold text-soft">How I design a system</h2>
@@ -61,7 +62,7 @@ export default function System() {
         {/* always here, so the drone has something to point at while the pictures change */}
         <div data-point="design" className={stage}>
           <AnimatePresence mode="wait">
-            <motion.div key={now.scene} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="size-full"><Scene active={on} narrow={narrow} /></motion.div>
+            <motion.div key={now.scene} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="size-full"><Scene active={on && locked} narrow={narrow} /></motion.div>
           </AnimatePresence>
         </div>
       </div>

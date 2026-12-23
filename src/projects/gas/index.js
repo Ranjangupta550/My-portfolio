@@ -1,15 +1,20 @@
+import { lazy } from 'react'
 import cover from './cover.webp'
 
 export default {
   id: 'gas',
   name: 'Gas alert',
-  tag: 'Dexterix hackathon winner',
-  line: 'It smells gas. It texts you.',
-  part: 'My first hackathon.',
+  tag: 'Dexterix 4.0 winner',
+  line: 'LPG & CNG leak protection.',
+  part: 'I led the team of three. It shuts the regulator, runs the exhaust, cuts house power, and calls you.',
   cover,
-  stack: 'a gas sensor, a small control board and text alerts',
+  stack: 'C++, Node.js, React, a gas sensor, an automatic valve and relays',
+  logos: ['cplusplus', 'nodejs', 'react'],
+  Scene: lazy(() => import('./Leak.jsx')),
   steps: [
-    { title: 'Smell', text: 'Checks the room, nonstop.', focus: [25, 63, 2.1] },
-    { title: 'Tell', text: 'Gas rises. You get a text.', focus: [68, 36, 1.9] },
+    { title: 'Detect', text: 'Checks the kitchen and pipes nonstop for LPG or CNG gas leaks.' },
+    { title: 'Shut & vent', text: 'Closes the gas regulator automatically and turns on the exhaust fan to clear the gas outside.' },
+    { title: 'Cut power', text: 'Trips the house electrical line right away so no switch or spark can ignite the room.' },
+    { title: 'Call & notify', text: 'Sends a push notification and places an emergency call straight to your phone.' },
   ],
 }

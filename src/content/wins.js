@@ -16,7 +16,7 @@ import judge from '../photos/judge.webp'
    focus  which part of the photo to keep when it is cropped (x% y%) */
 export const WINS = [
   { photo: dexterix, tall: true, focus: '50% 30%', title: ['First', 'hackathon.', 'First win.'], line: 'Dexterix 4.0. 144 teams.', say: 'It started here.', alt: 'Ranjan holding the Dexterix 4.0 winner’s cheque' },
-  { photo: trade, focus: '50% 50%', title: ['Then', 'first', 'place.'], line: 'UP International Trade Show, with Vaayu.', say: 'New team. Another win.', alt: 'The team receiving the first-place award on stage' },
+  { photo: trade, focus: '50% 50%', title: ['Then', 'first', 'place.'], line: 'Hackathon at UP International Trade Show, with Vaayu.', say: 'New team. Another win.', alt: 'The team receiving the first-place award on stage' },
   { photo: sih, focus: '50% 30%', title: ['National', 'winners.'], line: 'Smart India Hackathon 2024.', say: 'Won again. All of India.', alt: 'The Sky Guardians team with the Smart India Hackathon trophy and cheque' },
   { photo: lead, tall: true, focus: '50% 40%', title: ['I led', 'that team.'], say: 'Six of us.', alt: 'Ranjan holding the trophy beside the board that names them team lead' },
   { photo: yukti, focus: '50% 60%', title: ['Selected', 'for round', 'two.'], line: 'Yukti Innovation, national level.', say: 'Vaayu goes national.', alt: 'Ranjan at the Vaayu stand with the drone' },
