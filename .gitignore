@@ -5,3 +5,6 @@ dist
 # Blender backups and the older model
 *.blend1
 model/ranjan-first.blend
+
+# The link to the hosting project, made by the vercel command
+.vercel
