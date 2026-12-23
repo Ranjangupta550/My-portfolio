@@ -106,7 +106,7 @@ export default function Hero() {
       {/* tall screens: the floor mirrors the plane right behind the words, so it fades out there */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-[40svh] bg-[linear-gradient(to_top,var(--color-page)_72%,transparent)] portrait:block" />
       <div data-hero-copy className="page z-[21] pointer-events-none absolute inset-x-0 bottom-[clamp(1.5rem,5svh,3rem)] flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <p className="display text-[min(4.6vw,9svh)] max-[760px]:text-[min(10.6vw,7svh)]">
+        <p className="display text-[min(4.6vw,9svh)] transition-opacity duration-200 max-[760px]:text-[min(10.6vw,7svh)] max-[899px]:[section:has([data-nodes])_&]:opacity-10">
           <span className="sr-only">{PERSON.roles.join(', ')}</span>
           {PERSON.roles.map((l) => <span key={l} aria-hidden="true" className="block overflow-hidden whitespace-nowrap pt-[0.06em]"><span data-intro className="block">{l}</span></span>)}
         </p>

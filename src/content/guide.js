@@ -36,7 +36,7 @@ export const GUIDE = [
   ...WINS.map((w, i) => ({ stop: 'wins', at: winAt(i), say: w.say, point: `win-${i}`, from: 'side', fly: 1.5, hold: 1.8 })),
   { stop: 'mentor', at: 0, say: 'Now they help others win.', point: 'mentor-line', from: 'side', fly: 1.6, hold: 1.8 },
   { stop: 'mentor', at: 1, say: 'Same hackathon. New seat.', point: 'mentor-judge', from: 'side', fly: 1.4, hold: 1.8 },
-  { stop: 'contact', at: 1, red: true, say: 'Landed. Say hello!', fly: 1.6, hold: 0 },
+  { stop: 'contact', at: 1, red: true, say: 'Let’s connect!', fly: 1.6, hold: 0 },
 ]
 
 /* What it says when someone clicks it, one line per click. */

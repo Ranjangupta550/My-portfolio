@@ -5,6 +5,7 @@ import { PERSON } from '../content/profile.js'
 import { setBusy } from '../guide/autopilot.js'
 import { resumeDownload, resumeView } from '../lib/resume.js'
 import { holdScroll } from '../lib/scroll.js'
+import ResumeNodes, { placeNodes } from './ResumeNodes.jsx'
 
 /* Nothing is shown until PERSON.resume in content/profile.js has a link. */
 export const hasResume = Boolean(PERSON.resume)
@@ -54,19 +55,10 @@ function Preview({ onClose }) {
   )
 }
 
-/* The two choices spring out of the button, the nearer one first. */
-const fan = { open: { opacity: 1, transition: { duration: 0.1, staggerChildren: 0.06, staggerDirection: -1 } }, shut: { opacity: 0, transition: { duration: 0.14, staggerChildren: 0.03 } } }
-const leaf = {
-  open: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 520, damping: 24 } },
-  shut: { opacity: 0, y: 26, scale: 0.7, transition: { duration: 0.12 } },
-}
-/* both plain, and only the one pointed at takes colour: black on the red screen, red elsewhere */
-const choice = 'group/choice btn w-full !justify-start gap-2.5 whitespace-nowrap !px-5 bg-ink text-page shadow-[0_10px_30px_-10px_rgb(0_0_0/.7)] hover:bg-red hover:text-white [.on-red_&]:bg-white [.on-red_&]:hover:bg-page'
-
 /* Point at it, or tap it on a phone, and it offers to show the resume or to download it. */
 export default function Resume({ className = '' }) {
   const [reading, setReading] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(null) // where the two nodes go, or null while they are away
   const button = useRef()
   const all = useRef()
   const closing = useRef()
@@ -74,7 +66,7 @@ export default function Resume({ className = '' }) {
   const id = useId()
   useEffect(() => {
     if (!open) return
-    const away = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !all.current.contains(e.target)) setOpen(false) }
+    const away = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !all.current.contains(e.target)) setOpen(null) }
     window.addEventListener('pointerdown', away)
     window.addEventListener('keydown', away)
     return () => {
@@ -87,41 +79,24 @@ export default function Resume({ className = '' }) {
   const over = (e) => {
     if (e.pointerType !== 'mouse') return
     clearTimeout(closing.current)
-    setOpen(true)
+    setOpen((o) => o ?? placeNodes(button.current))
   }
   /* a moment's grace, so that a hand that slips off the edge does not lose the choices */
-  const out = (e) => { if (e.pointerType === 'mouse') closing.current = setTimeout(() => setOpen(false), 180) }
+  const out = (e) => { if (e.pointerType === 'mouse') closing.current = setTimeout(() => setOpen(null), 180) }
   const read = () => {
-    setOpen(false)
+    setOpen(null)
     setReading(true)
   }
   /* A mouse has the choices already, so its click goes straight to the resume. A finger or
      the keyboard opens and closes them. */
-  const press = (e) => (e.detail && !touch.current ? read() : setOpen((o) => !o))
+  const press = (e) => (e.detail && !touch.current ? read() : setOpen((o) => (o ? null : placeNodes(button.current))))
   return (
     <div ref={all} onPointerEnter={over} onPointerLeave={out} className="relative">
-      <button ref={button} onPointerDown={(e) => { touch.current = e.pointerType !== 'mouse' }} onClick={press} aria-expanded={open} aria-controls={id} className={`btn gap-2 ${className}`}>
+      <button ref={button} onPointerDown={(e) => { touch.current = e.pointerType !== 'mouse' }} onClick={press} aria-expanded={!!open} aria-controls={id} className={`btn gap-2 ${className}`}>
         <svg {...icon}><path d="M5 2.500h6.500L15.500 6.500v11h-10.500zM11 2.800v4h4M8 10.500h4.500M8 13.800h4.500" /></svg>
         Resume
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.ul id={id} variants={fan} initial="shut" animate="open" exit="shut" className="absolute bottom-full right-0 z-10 flex w-max flex-col gap-2 pb-2.5 max-[899px]:mb-2.5 max-[899px]:rounded-[34px] max-[899px]:bg-panel max-[899px]:p-2 max-[899px]:shadow-[0_0_0_1px_rgb(255_255_255/.14),0_20px_50px_-10px_#000]">
-            <motion.li variants={leaf} className="origin-bottom-right">
-              <button onClick={read} aria-haspopup="dialog" className={choice}>
-                <svg {...icon} className="size-[1.15rem] transition-transform duration-300 group-hover/choice:scale-125"><path d="M1.500 10S4.500 4.500 10 4.500 18.500 10 18.500 10 15.500 15.500 10 15.500 1.500 10 1.500 10z" /><circle cx="10" cy="10" r="2.400" /></svg>
-                See resume
-              </button>
-            </motion.li>
-            <motion.li variants={leaf} className="origin-bottom-right">
-              <a href={resumeDownload(PERSON.resume)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className={choice}>
-                <svg {...icon} className="size-[1.15rem]"><path d="M10 2.500v9.500M6 8.300l4 4 4-4" className="transition-transform duration-300 group-hover/choice:translate-y-[2px]" /><path d="M3.500 16.800h13" /></svg>
-                Download resume
-              </a>
-            </motion.li>
-          </motion.ul>
-        )}
-      </AnimatePresence>
+      <AnimatePresence>{open && <ResumeNodes key="nodes" id={id} at={open} download={resumeDownload(PERSON.resume)} onRead={read} onDone={() => setOpen(null)} />}</AnimatePresence>
       {createPortal(
         <AnimatePresence onExitComplete={() => button.current?.focus({ preventScroll: true })}>{reading && <Preview onClose={() => setReading(false)} />}</AnimatePresence>,
         document.body,

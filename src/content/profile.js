@@ -25,7 +25,7 @@ export const STOPS = [
   { id: 'journey', name: 'My journey' },
   { id: 'voices', name: 'What they say' },
   { id: 'wins', name: 'What I won' },
-  { id: 'contact', name: 'Say hello' },
+  { id: 'contact', name: 'Connect' },
 ]
 
 /* What someone hiring has on their mind, in the order they think of it. The visitor is the
