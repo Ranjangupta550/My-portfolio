@@ -124,7 +124,7 @@ export default function Hero() {
             <span>Takeoff</span>
             <span className="text-xs font-semibold tabular-nums">{formatTourTime(tourRemainingFromStep(-1))}</span>
           </a>
-          <Resume className="max-[480px]:!px-4 bg-white text-page hover:bg-red hover:text-white" />
+          <Resume className="max-[480px]:!px-4 bg-white text-page" />
           {/* a phone has room for two; the email is also on the last screen */}
           <CopyEmail className={`max-[480px]:!px-4 bg-white/12 hover:bg-white hover:text-page ${hasResume ? 'max-[520px]:hidden' : ''}`} />
         </div>

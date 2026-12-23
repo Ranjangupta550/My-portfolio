@@ -16,7 +16,7 @@ export default function Contact() {
         </div>
         <div className="flex flex-wrap gap-3">
           <CopyEmail className="bg-white text-page hover:bg-page hover:text-white" />
-          <Resume className="bg-page text-white hover:bg-white hover:text-page" />
+          <Resume className="bg-page text-white" />
           <a className="btn bg-black/20 hover:bg-page" href={PERSON.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
           <a className="btn bg-black/20 hover:bg-page" href={PERSON.github} target="_blank" rel="noreferrer">GitHub</a>
         </div>
