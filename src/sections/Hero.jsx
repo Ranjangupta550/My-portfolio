@@ -20,26 +20,22 @@ export default function Hero() {
   const cue = useRef({})
   const once = (step, run) => {
     if (cue.current[step] || prefersReducedMotion() || !root.current) return
-    cue.current[step] = true
-    run(gsap.utils.selector(root))
+    cue.current[step] = run(gsap.utils.selector(root))
   }
-  const passed = () => once('name', (q) => {
-    gsap.timeline()
-      .to(q('[data-ask]'), { yPercent: -110, duration: 0.5, ease: 'power3.in', stagger: 0.06 })
+  const passed = () => once('name', (q) => gsap.timeline()
+    /* overwrite: the question may still be rising, and two animations must not share it */
+      .to(q('[data-ask]'), { yPercent: -110, duration: 0.5, ease: 'power3.in', stagger: 0.06, overwrite: true })
       .to(q('[data-letter]'), { yPercent: 0, duration: 0.95, ease: 'power4.out', stagger: { each: 0.035, from: 'center' } }, 0.45)
       .to(q('[data-intro]'), { yPercent: 0, duration: 0.9, ease: 'power4.out', stagger: 0.14 }, 1)
       .set(q('[data-actions]'), { visibility: 'inherit' }, 1.5)
-      .to(q('[data-actions]'), { clipPath: 'inset(-10% -10% -10% -10%)', y: 0, duration: 0.5, ease: 'power3.out', clearProps: 'clipPath' }, 1.5)
-  })
+      .to(q('[data-actions]'), { clipPath: 'inset(-10% -10% -10% -10%)', y: 0, duration: 0.5, ease: 'power3.out', clearProps: 'clipPath' }, 1.5))
   const landed = () => {
     passed()
-    once('touch', (q) => {
-      gsap.timeline()
-        .to(q('[data-letter]'), {
-          keyframes: [{ fontWeight: 640, duration: 0.25, ease: 'power2.out' }, { fontWeight: 900, duration: 0.9, ease: 'power3.out' }],
-          stagger: { each: 0.045, from: 'center' },
-        })
-    })
+    once('touch', (q) => gsap.timeline()
+      .to(q('[data-letter]'), {
+        keyframes: [{ fontWeight: 640, duration: 0.25, ease: 'power2.out' }, { fontWeight: 900, duration: 0.9, ease: 'power3.out' }],
+        stagger: { each: 0.045, from: 'center' },
+      }))
   }
 
   const takeTour = (e) => {
@@ -49,13 +45,23 @@ export default function Hero() {
   }
 
   useGsap(root, (g) => {
-    g.set('[data-letter]', { yPercent: 112 })
-    g.set('[data-ask]', { yPercent: 110 })
-    const ask = g.to('[data-ask]', { yPercent: 0, duration: 0.8, ease: 'power4.out', stagger: 0.16, delay: 0.25, paused: true })
-    whenOpened.then(() => ask.play())
-    g.set('[data-intro]', { yPercent: 110 })
-    /* wiped in, never faded: a half-faded button looks switched off */
-    g.set('[data-actions]', { visibility: 'hidden', clipPath: 'inset(100% -10% -10% -10%)', y: 14 })
+    const swap = cue.current.name
+    if (swap) {
+      /* This runs again when the page is updated while open. The question has had its answer
+         by then, so go straight to the end: starting over would show both at once. */
+      swap.kill()
+      g.set('[data-ask]', { yPercent: -110 })
+      g.set('[data-letter], [data-intro]', { yPercent: 0 })
+      g.set('[data-actions]', { visibility: 'inherit', clipPath: 'none', y: 0 })
+    } else {
+      g.set('[data-letter]', { yPercent: 112 })
+      g.set('[data-ask]', { yPercent: 110 })
+      const ask = g.to('[data-ask]', { yPercent: 0, duration: 0.8, ease: 'power4.out', stagger: 0.16, delay: 0.25, paused: true })
+      whenOpened.then(() => ask.play())
+      g.set('[data-intro]', { yPercent: 110 })
+      /* wiped in, never faded: a half-faded button looks switched off */
+      g.set('[data-actions]', { visibility: 'hidden', clipPath: 'inset(100% -10% -10% -10%)', y: 14 })
+    }
     /* leaving: the two names slide apart and let you through */
     g.timeline({ scrollTrigger: { trigger: root.current, start: 'top top', end: 'bottom top', scrub: true } })
       .to('[data-word="0"]', { xPercent: -34, ease: 'none' }, 0)

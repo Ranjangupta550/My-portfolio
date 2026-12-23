@@ -17,6 +17,7 @@ export default function Loader() {
   useEffect(() => {
     if (gone) return begin()
     let alive = true
+    let closing = false
     holdScroll(true)
     const p = { v: 0 }
     const show = () => {
@@ -31,9 +32,12 @@ export default function Loader() {
     const portrait = new Image()
     portrait.src = `/turn/${window.innerWidth < 900 ? 'small' : 'large'}/000.webp`
     const jobs = [document.fonts.ready, portrait.decode().catch(() => {}), sceneReady]
-    jobs.forEach((job, i) => job.then(() => { if (alive) to((done += [0.2, 0.2, 0.4][i])) }))
+    jobs.forEach((job, i) => job.then(() => { if (alive && !closing) to((done += [0.2, 0.2, 0.4][i])) }))
     Promise.race([Promise.all([...jobs, wait(1100)]), wait(4000)]).then(async () => {
       if (!alive) return
+      /* From here nothing else may move the line. A late job would replace this animation,
+         and a replaced animation never finishes, so the page would never open. */
+      closing = true
       await to(1, 0.4)
       if (!alive) return
       holdScroll(false)

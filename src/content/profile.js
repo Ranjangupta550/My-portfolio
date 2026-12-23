@@ -28,7 +28,7 @@ export const ABOUT = [
   { line: 'I’m Ranjan.', proof: 'I lead teams. I build software.' },
   { line: 'I led.\nWe won.', proof: 'UP Trade Show. Smart India Hackathon.' },
   { line: 'I design the system.', proof: 'Every part, before any code.' },
-  { line: 'And I build it.', proof: 'Screen, server, device.' },
+  { line: 'Then I\nbuild it.', proof: 'From first sketch to real flight.' },
 ]
 
 export const JOURNEY = [
