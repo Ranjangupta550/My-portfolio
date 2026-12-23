@@ -8,3 +8,4 @@ model/ranjan-first.blend
 
 # The link to the hosting project, made by the vercel command
 .vercel
+.env*

@@ -1,7 +1,8 @@
-model
-tools
-covers
-test
-dist
-node_modules
-.claude
+/model
+/tools
+/covers
+/test
+/dist
+/node_modules
+/.claude
+.env*
